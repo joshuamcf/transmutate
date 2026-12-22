@@ -1,0 +1,9 @@
+# Word upload packet: unpublished vendor content, keep out of GitHub
+/START-HERE-prompt.md
+/HOW-TO-TEST.md
+/gitignore-lines-to-add.txt
+/transmutate-docx-kit.zip
+/docs/docx-upload-brief.md
+/reference/
+/tests/docx/
+/tests/expected/
