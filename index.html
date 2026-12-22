@@ -368,6 +368,38 @@
     .tool-badge{margin-left:0;width:100%}
   }
 
+  /* ---- Word file upload (drop zone + inspector) ---------------------- */
+  .dropzone{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+    min-height:160px;padding:20px;text-align:center;cursor:pointer;
+    border:1px dashed var(--line-input);border-radius:var(--radius);background:var(--surface);
+    transition:border-color var(--fast) var(--ease),background-color var(--fast) var(--ease);
+  }
+  .dropzone:hover,.dropzone.over{border-color:var(--hd-blue);background:var(--bg)}
+  .dropzone.over{border-style:solid}
+  .dropzone:focus-within{border-style:solid;border-color:var(--accent);box-shadow:var(--ring)}
+  .dropzone .dz-main{font-size:15px;color:var(--fg)}
+  .dropzone .dz-link{color:var(--hd-blue);font-weight:600;text-decoration:underline}
+  .dropzone .dz-hint{font-size:13px;color:var(--muted)}
+  #docxStatus{margin-top:12px;font-size:14px}
+  .inspect{margin-top:12px;border:1px solid var(--line);border-radius:var(--radius);padding:12px 16px;background:#fff}
+  .inspect h3{margin:0 0 8px;font-size:15px;color:var(--hd-blue)}
+  .inspect h4{margin:16px 0 4px;font-size:13px;font-weight:600;color:var(--hd-blue)}
+  .inspect dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}
+  .inspect dt{color:var(--muted);font-size:13px}
+  .inspect dd{margin:0;min-width:0;overflow-wrap:anywhere;color:var(--fg-2)}
+  .inspect ul{margin:4px 0 0;padding-left:20px;font-size:14px}
+  .inspect .how{color:var(--muted);font-size:13px}
+
+  /* ---- Self test panel ---------------------------------------------- */
+  .selftest{margin-top:20px}
+  .selftest .row{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+  .selftest table{border-collapse:collapse;width:100%;font-size:13px;margin-top:12px}
+  .selftest caption{text-align:left;font-weight:600;color:var(--hd-blue);padding:8px 0}
+  .selftest th,.selftest td{border:1px solid var(--line);padding:4px 8px;vertical-align:top;text-align:left}
+  .selftest th{font-weight:600;background:var(--surface-tonal);color:var(--hd-blue)}
+  .selftest td pre{margin:0;white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size:12px}
+
   /* People who ask for less motion get none: everything settles to its final state. */
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{animation:none !important;transition:none !important}
@@ -444,6 +476,7 @@
       <div class="tabs" role="tablist">
         <button role="tab" id="tab-word" aria-selected="true" aria-controls="pane-word">Paste from Word</button>
         <button role="tab" id="tab-html" aria-selected="false" aria-controls="pane-html">Paste HTML / text</button>
+        <button role="tab" id="tab-docx" aria-selected="false" aria-controls="pane-docx">Upload Word file</button>
               </div>
       <div class="body">
         <div class="tabpane active" id="pane-word" role="tabpanel" aria-labelledby="tab-word">
@@ -453,6 +486,18 @@
         <div class="tabpane" id="pane-html" role="tabpanel" aria-labelledby="tab-html">
           <p class="note">Paste raw HTML instead, such as output from another converter or an existing page to re-process.</p>
           <textarea id="htmlInput" class="code" spellcheck="false" placeholder="<p>Paste HTML</p>"></textarea>
+        </div>
+        <!-- WORD FILE UPLOAD (see the "WORD (.docx) UPLOAD" script at the end of the page) -->
+        <div class="tabpane" id="pane-docx" role="tabpanel" aria-labelledby="tab-docx">
+          <p class="note">Choose a vendor’s Word file (.docx) as it came back from review. It is read in this browser only and is never uploaded.</p>
+          <label class="dropzone" id="docxDrop" for="docxFile">
+            <span class="dz-main">Drop a .docx file here, or <span class="dz-link">choose a file</span></span>
+            <span class="dz-hint">One file at a time</span>
+            <input type="file" id="docxFile" class="sr-only" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+          </label>
+          <p class="note docx-support" id="docxSupport" hidden></p>
+          <div id="docxStatus" role="status" aria-live="polite"></div>
+          <div id="docxInspect"></div>
         </div>
         <div class="btnrow">
           <button class="btn primary" id="btnConvert">Transmutate</button>
@@ -505,6 +550,25 @@
     </section>
 
   </div>
+
+  <!-- SELF TEST: only shown when the address ends in #selftest -->
+  <section class="panel selftest" id="selftest" aria-labelledby="selftestTitle" hidden>
+    <div class="body">
+      <h2 class="panel-title" id="selftestTitle">Self test: Word file upload</h2>
+      <p class="note">Choose the Word files from <code>tests/docx/</code> and the matching files from <code>tests/expected/</code>
+        (you can pick them all at once). Files are matched by name. Checks for parts that are not built yet say “not built yet”.</p>
+      <div class="row">
+        <label class="set-label" for="stFiles">Test files (.docx and .json)</label>
+        <input type="file" id="stFiles" multiple accept=".docx,.json,application/json">
+      </div>
+      <div class="btnrow">
+        <button class="btn primary" id="stRun">Run the checks</button>
+        <button class="btn ghost" id="stCopy" disabled>Copy failures</button>
+        <span class="stat" id="stStat" role="status" aria-live="polite"></span>
+      </div>
+      <div id="stOut"></div>
+    </div>
+  </section>
 
   <!-- REDIRECT LIST MAINTENANCE -->
   <details class="panel maintain">
@@ -1714,7 +1778,7 @@ function wireTabs(ids){
     });
   }));
 }
-wireTabs(['tab-word','tab-html']);
+wireTabs(['tab-word','tab-html','tab-docx']);
 wireTabs(['tab-fields','tab-prev','tab-out']);
 
 /* capture raw Word HTML on paste (preserves Word's style classes) */
@@ -2157,6 +2221,9 @@ function resetHtmlTab(enabled){
 }
 
 function runConvert(){
+  // Word file upload: conversion from the file is not built yet (Stage 2).
+  // Until then, the Upload tab only inspects the file. See docxConvertNotReady().
+  if ($('#tab-docx').getAttribute('aria-selected') === 'true'){ docxConvertNotReady(); return; }
   const input = getInput();
   if (!input.trim()){ toast('Paste some content first'); return; }
   const res = safeConvert(input, opts());
@@ -7424,6 +7491,980 @@ function splitRedirectUrl(url){
   if (text.charAt(0) === '/') return { site: '', path: tidyPath(text) };
   return { site: '', path: '' };
 }
+</script>
+<script>
+"use strict";
+/* =====================================================================
+   WORD (.docx) UPLOAD
+   ---------------------------------------------------------------------
+   Lets a vendor's Word file be dropped straight into Transmutate. The file
+   is read in this browser only: nothing is uploaded and no library is used.
+
+   How a file flows through this section:
+     1. ZIP READER      docxUnzip(bytes)        a .docx is a zip of XML files
+     2. XML HELPERS     docxParseParts(zip)     the XML parts we need, parsed
+     3. NUMBERING       DocxNumbering           heading labels drawn by Word
+     4. DOCUMENT FACTS  docxInspect(parts, name) H1, meta, sources, comments,
+                                                tracked changes, site
+     5. INSPECT VIEW    renderDocxInspect()     what the person sees
+     6. SELF TEST       shown at #selftest      compares with tests/expected
+
+   The rules are ported from the prep script (reference/prep_doc_v2.py).
+   Function names in brackets, such as (find_h1), point to the matching
+   function in that script, so the two can be compared side by side.
+
+   Stage 1 only reads and reports. Conversion comes in later stages.
+
+   The functions in sections 1 to 4 take data and return data. They never
+   touch the page, so the self test can run them on many files in a row
+   (and a batch queue can be added later without changing them).
+   ===================================================================== */
+
+
+/* ===== DOCX: ZIP READER ===== */
+
+/* A message for the person, as opposed to a programming error. */
+class DocxError extends Error {}
+
+/* Word files bigger than this are refused, so a broken or hostile file
+   cannot make the browser unpack gigabytes. Real articles are under 5 MB. */
+const DOCX_MAX_PART_BYTES = 60 * 1024 * 1024;
+
+/* Can this browser unzip? DecompressionStream is in current Chrome and Edge. */
+function docxCanUnzip(){
+  try { new DecompressionStream('deflate-raw'); return true; }
+  catch (err){ return false; }
+}
+
+/* Read the zip's table of contents (the "central directory" at the end of
+   the file). Returns a Map of file name -> entry. Reads nothing else yet.
+   Zip layout: https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT */
+function docxUnzip(bytes){
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const u16 = at => view.getUint16(at, true);   // zip numbers are little-endian
+  const u32 = at => view.getUint32(at, true);
+
+  // What kind of file is this? Check the first bytes ("magic number").
+  if (bytes.length >= 8 && u32(0) === 0xE011CFD0 && u32(4) === 0xE11AB1A1){
+    // An old binary container: either a password-protected .docx (Word
+    // encrypts the whole file) or an old .doc file.
+    throw new DocxError('This file is password protected, or it is an old .doc file. Open it in Word, remove the password (or use Save As > Word Document .docx), then try again.');
+  }
+  if (bytes.length < 22 || u32(0) !== 0x04034B50){
+    throw new DocxError('This is not a Word (.docx) file. Choose a file that ends in .docx.');
+  }
+
+  // The "end of central directory" record sits in the last 22 bytes, plus
+  // up to 65,535 bytes of zip comment. Search backwards for its signature.
+  let eocd = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 22 - 65535); i--){
+    if (u32(i) === 0x06054B50){ eocd = i; break; }
+  }
+  if (eocd < 0) throw new DocxError('This Word file is damaged (it may not have downloaded fully). Download it again and retry.');
+
+  const count = u16(eocd + 10);
+  const dirOffset = u32(eocd + 16);
+  if (dirOffset === 0xFFFFFFFF || count === 0xFFFF){
+    throw new DocxError('This Word file uses a very large zip format that Transmutate cannot read.');
+  }
+
+  const entries = new Map();
+  const names = new TextDecoder('utf-8');
+  let at = dirOffset;
+  for (let n = 0; n < count; n++){
+    if (at + 46 > bytes.length || u32(at) !== 0x02014B50){
+      throw new DocxError('This Word file is damaged (its list of contents cannot be read). Open it in Word, save it again, and retry.');
+    }
+    const flags = u16(at + 8);
+    const method = u16(at + 10);
+    const compressedSize = u32(at + 20);
+    const size = u32(at + 24);
+    const nameLen = u16(at + 28);
+    const extraLen = u16(at + 30);
+    const commentLen = u16(at + 32);
+    const localOffset = u32(at + 42);
+    const name = names.decode(bytes.subarray(at + 46, at + 46 + nameLen));
+    entries.set(name, { name, flags, method, compressedSize, size, localOffset });
+    at += 46 + nameLen + extraLen + commentLen;
+  }
+  return { bytes, view, entries };
+}
+
+/* Unpack one file from the zip. Returns its bytes, or null if it is not there. */
+async function docxReadEntry(zip, name){
+  const e = zip.entries.get(name);
+  if (!e) return null;
+  if (e.flags & 1) throw new DocxError('This file is password protected. Remove the password in Word, then try again.');
+  if (e.size > DOCX_MAX_PART_BYTES) throw new DocxError('Part of this Word file is too big to read (' + name + ').');
+
+  // Each file has its own small "local header" before its data. Its name
+  // and extra fields can differ in length from the central directory's.
+  const lh = e.localOffset;
+  if (lh + 30 > zip.bytes.length || zip.view.getUint32(lh, true) !== 0x04034B50){
+    throw new DocxError('This Word file is damaged (' + name + ' cannot be found). Open it in Word, save it again, and retry.');
+  }
+  const start = lh + 30 + zip.view.getUint16(lh + 26, true) + zip.view.getUint16(lh + 28, true);
+  const data = zip.bytes.subarray(start, start + e.compressedSize);
+
+  if (e.method === 0) return data;                 // "stored": not compressed
+  if (e.method !== 8){                             // 8 = "deflated"
+    throw new DocxError('This Word file uses a compression method Transmutate cannot read (' + name + ').');
+  }
+  try {
+    const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  } catch (err){
+    throw new DocxError('This Word file is damaged (' + name + ' cannot be unpacked). Open it in Word, save it again, and retry.');
+  }
+}
+
+
+/* ===== DOCX: XML HELPERS ===== */
+
+/* XML namespaces used in Word files. */
+const W_NS   = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+const R_NS   = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const W14_NS = 'http://schemas.microsoft.com/office/word/2010/wordml';
+const W15_NS = 'http://schemas.microsoft.com/office/word/2012/wordml';
+
+/* The parts of the .docx that Transmutate reads. Headers and footers are
+   left out on purpose: the prep ignores them completely. */
+const DOCX_PARTS = {
+  document:         'word/document.xml',
+  comments:         'word/comments.xml',
+  commentsExtended: 'word/commentsExtended.xml',
+  styles:           'word/styles.xml',
+  numbering:        'word/numbering.xml',
+  rels:             'word/_rels/document.xml.rels',
+  settings:         'word/settings.xml',
+  footnotes:        'word/footnotes.xml',
+  endnotes:         'word/endnotes.xml',
+};
+
+/* Turn bytes into text. Word writes UTF-8; UTF-16 is allowed, so check. */
+function docxBytesToText(b){
+  if (b.length >= 2 && b[0] === 0xFF && b[1] === 0xFE) return new TextDecoder('utf-16le').decode(b);
+  if (b.length >= 2 && b[0] === 0xFE && b[1] === 0xFF) return new TextDecoder('utf-16be').decode(b);
+  return new TextDecoder('utf-8').decode(b);
+}
+
+/* Unzip and parse every part in DOCX_PARTS. A missing optional part is
+   null. Returns { document, comments, ..., partNames }. */
+async function docxParseParts(bytes){
+  const zip = docxUnzip(bytes);
+  if (!zip.entries.has(DOCX_PARTS.document)){
+    throw new DocxError('This file is a zip, but not a Word document (it has no word/document.xml). Choose a .docx file saved from Word.');
+  }
+  const out = { partNames: Array.from(zip.entries.keys()) };
+  for (const [key, path] of Object.entries(DOCX_PARTS)){
+    const raw = await docxReadEntry(zip, path);
+    if (!raw){ out[key] = null; continue; }
+    const xml = new DOMParser().parseFromString(docxBytesToText(raw), 'application/xml');
+    if (xml.getElementsByTagName('parsererror').length){
+      if (key === 'document') throw new DocxError('This Word file is damaged (the main text cannot be read). Open it in Word, save it again, and retry.');
+      out[key] = null;            // a broken optional part is treated as missing
+      continue;
+    }
+    out[key] = xml;
+  }
+  return out;
+}
+
+/* Small helpers for Word's XML. "w:" elements all live in W_NS. */
+function wAll(el, name){ return el ? Array.from(el.getElementsByTagNameNS(W_NS, name)) : []; }  // all descendants, in document order
+function wKids(el, name){ return el ? Array.from(el.children).filter(c => c.namespaceURI === W_NS && c.localName === name) : []; }
+function wKid(el, name){ return wKids(el, name)[0] || null; }
+function wAttr(el, name){ return el ? (el.getAttributeNS(W_NS, name) || null) : null; }
+function wIs(el, name){ return !!el && el.namespaceURI === W_NS && el.localName === name; }
+
+/* Text Word shows now, before tracked changes are accepted: w:t only,
+   so deleted text (w:delText) is left out. (live_text) */
+function docxLiveText(el){ return wAll(el, 't').map(t => t.textContent).join(''); }
+
+/* Python's str.strip() and JavaScript's trim() treat the same characters
+   as spaces, so trim() matches the script here. */
+
+
+/* ===== DOCX: NUMBERING AND HEADINGS ===== */
+
+/* A heading label drawn by Word's list numbering, such as "[H2]". */
+const DOCX_MARKER_LABEL_RE = /^\s*\[\s*H\s*([1-6])\s*\]\s*$/i;
+
+/* Works out the list label Word draws in front of a paragraph. (Numbering)
+   Many templates never type "[H2]": the Heading 2 style is linked to a list
+   whose "number" is the text "[H2]". Word shows it, but it is not text. */
+class DocxNumbering {
+  constructor(stylesXml, numberingXml){
+    this.styles = {};     // styleId -> { numId, ilvl, basedOn }
+    this.nums = {};       // numId -> { abstractId, overrides: { ilvl: level } }
+    this.abstract = {};   // abstractNumId -> { ilvl: level }
+    this.styleLvl = {};   // styleId -> ilvl, from a level's own w:pStyle
+
+    if (stylesXml){
+      wKids(stylesXml.documentElement, 'style').forEach(st => {
+        const numPr = wKid(wKid(st, 'pPr'), 'numPr');
+        this.styles[wAttr(st, 'styleId')] = {
+          numId:   wAttr(wKid(numPr, 'numId'), 'val'),
+          ilvl:    wAttr(wKid(numPr, 'ilvl'), 'val'),
+          basedOn: wAttr(wKid(st, 'basedOn'), 'val'),
+        };
+      });
+    }
+    if (!numberingXml) return;
+    const root = numberingXml.documentElement;
+    wKids(root, 'abstractNum').forEach(a => {
+      const levels = {};
+      wKids(a, 'lvl').forEach(l => {
+        levels[wAttr(l, 'ilvl')] = DocxNumbering.level(l);
+        const ps = wKid(l, 'pStyle');
+        if (ps) this.styleLvl[wAttr(ps, 'val')] = wAttr(l, 'ilvl');
+      });
+      this.abstract[wAttr(a, 'abstractNumId')] = levels;
+    });
+    wKids(root, 'num').forEach(n => {
+      const overrides = {};
+      wKids(n, 'lvlOverride').forEach(o => {
+        const l = wKid(o, 'lvl');
+        if (l) overrides[wAttr(o, 'ilvl')] = DocxNumbering.level(l);
+      });
+      this.nums[wAttr(n, 'numId')] = { abstractId: wAttr(wKid(n, 'abstractNumId'), 'val'), overrides };
+    });
+  }
+
+  static level(l){
+    return { text: wAttr(wKid(l, 'lvlText'), 'val') || '', fmt: wAttr(wKid(l, 'numFmt'), 'val') || '' };
+  }
+
+  /* Follow the style chain (basedOn) until a numbering is found. */
+  fromStyle(styleId){
+    let numId = null, ilvl = null;
+    const seen = new Set();
+    while (styleId && !seen.has(styleId)){
+      seen.add(styleId);
+      const st = this.styles[styleId] || {};
+      numId = numId || st.numId || null;
+      ilvl = ilvl || st.ilvl || this.styleLvl[styleId] || null;
+      styleId = st.basedOn;
+    }
+    return { numId, ilvl };
+  }
+
+  /* The label Word draws in front of paragraph p ('' if none). The
+     paragraph's own numPr wins, then its style chain. numId "0" means
+     "numbering switched off". */
+  label(p){
+    const pPr = wKid(p, 'pPr');
+    const numPr = wKid(pPr, 'numPr');
+    const fromStyle = this.fromStyle(wAttr(wKid(pPr, 'pStyle'), 'val'));
+    const numId = wAttr(wKid(numPr, 'numId'), 'val') || fromStyle.numId;
+    const ilvl = wAttr(wKid(numPr, 'ilvl'), 'val') || fromStyle.ilvl || '0';
+    if (!numId || numId === '0' || !this.nums[numId]) return '';
+    const num = this.nums[numId];
+    const lvl = num.overrides[ilvl] || (this.abstract[num.abstractId] || {})[ilvl];
+    return (lvl || {}).text || '';
+  }
+}
+
+/* Find the heading labels drawn by numbering, without changing anything.
+   (write_in_heading_markers, read-only)
+   Returns a Map of paragraph -> level ("2" for [H2]) for every paragraph
+   that would get a label written in. A paragraph that already starts with
+   a typed [Hn], or is empty, is left out, as in the script. */
+function docxNumberedHeadings(body, numbering){
+  const found = new Map();
+  wAll(body, 'p').forEach(p => {
+    const m = DOCX_MARKER_LABEL_RE.exec(numbering.label(p));
+    if (!m) return;
+    const text = docxLiveText(p);
+    if (/^\s*\[\s*H\s*[1-6]\s*\]/i.test(text)) return;   // typed already: no second label
+    if (!text.trim()) return;                             // empty heading line
+    found.set(p, m[1]);
+  });
+  return found;
+}
+
+/* The text of a paragraph as it would read once the label is written in. */
+function docxParaText(p, autoLabels){
+  const lvl = autoLabels.get(p);
+  return (lvl ? '[H' + lvl + '] ' : '') + docxLiveText(p);
+}
+
+/* Index of the top-level body child that holds el, or -1. (body_index_of) */
+function docxBodyIndexOf(body, el){
+  let node = el;
+  while (node && node.parentNode !== body) node = node.parentNode;
+  return node ? Array.from(body.children).indexOf(node) : -1;
+}
+
+/* Index of the [H1] paragraph among the body's children, or -1. (find_h1)
+   A typed "[H1]" wins. If the only [H1] labels come from Word's numbering,
+   use the last of those before the first [H2]: the document title above
+   the tables can carry the same numbered style. */
+function docxFindH1(body, autoLabels){
+  const kids = Array.from(body.children);
+  for (let i = 0; i < kids.length; i++){
+    const el = kids[i];
+    if (wIs(el, 'p') && !autoLabels.has(el) && docxLiveText(el).trim().toUpperCase().startsWith('[H1]')) return i;
+  }
+  let best = -1;
+  for (let i = 0; i < kids.length; i++){
+    const el = kids[i];
+    if (!wIs(el, 'p') || !autoLabels.has(el)) continue;
+    const t = docxParaText(el, autoLabels).trim().toUpperCase();
+    if (t.startsWith('[H2]') && best >= 0) break;
+    if (t.startsWith('[H1]')) best = i;
+  }
+  return best;
+}
+
+
+/* ===== DOCX: META AND SOURCES ===== */
+
+/* Values that mean "nothing here" in an Amended meta cell. */
+const DOCX_EMPTY_VALUES = ['', 'n/a', 'na', 'n.a.', '-', '–', '—', 'none', 'nil', 'tbc'];
+
+/* Metadata table labels, matched on how the cleaned label STARTS.
+   Order matters: "amended …" must be tested before "meta …". */
+const DOCX_META_KEYS = [
+  ['amended meta title', 'amended meta title'],
+  ['amended meta desc',  'amended meta description'],
+  ['amended seo title',  'amended meta title'],
+  ['amended seo desc',   'amended meta description'],
+  ['meta title',         'meta title'],
+  ['seo meta title',     'meta title'],
+  ['seo title',          'meta title'],
+  ['meta desc',          'meta description'],
+  ['seo meta desc',      'meta description'],
+  ['seo desc',           'meta description'],
+  ['page url',           'page url'],
+];
+
+/* Clean a label such as "Meta title[SEO meta title, including track
+   changes if applicable]" and match it to a key. (meta_key) */
+function docxMetaKey(label){
+  let k = (label || '').replace(/\[[^\]]*\]|\([^)]*\)/g, ' ');
+  k = k.replace(/[\s\u00a0]+/g, ' ').trim().replace(/^:+|:+$/g, '').trim().toLowerCase();
+  for (const [start, key] of DOCX_META_KEYS){
+    if (k.startsWith(start)) return key;
+  }
+  return null;
+}
+
+/* Values from the metadata table, keyed by docxMetaKey(). The first table
+   row with a key wins. (find_meta) */
+function docxFindMeta(body){
+  const meta = {};
+  wAll(body, 'tbl').forEach(tbl => {
+    wKids(tbl, 'tr').forEach(tr => {
+      const cells = wKids(tr, 'tc');
+      if (cells.length < 2) return;
+      const key = docxMetaKey(docxLiveText(cells[0]));
+      if (!key || meta[key]) return;
+      const valueCell = cells[1];
+      const text = wKids(valueCell, 'p').map(p => docxLiveText(p).trim()).join(' ').trim();
+      const tracked = wAll(valueCell, 'ins').length > 0 || wAll(valueCell, 'del').length > 0;
+      meta[key] = { text, tracked, label: docxLiveText(cells[0]).trim() };
+    });
+  });
+  return meta;
+}
+
+/* The meta title and description to use, with the reasons. An "Amended"
+   value wins when it holds something real. (cmd_apply, step 4) */
+function docxChooseMeta(meta){
+  const get = k => (meta[k] || {}).text || '';
+  const isReal = v => !DOCX_EMPTY_VALUES.includes(v.trim().toLowerCase());
+  const out = { title: get('meta title'), description: get('meta description'), notes: [] };
+  if (isReal(get('amended meta title'))){ out.title = get('amended meta title'); out.notes.push('Used the amended meta title.'); }
+  if (isReal(get('amended meta description'))){ out.description = get('amended meta description'); out.notes.push('Used the amended meta description.'); }
+  Object.keys(meta).forEach(k => {
+    if (meta[k].tracked) out.notes.push('The “' + k + '” cell has tracked changes. The final (accepted) text will be used.');
+  });
+  return out;
+}
+
+/* The sources table: a table after the H1 whose first two rows mention
+   "source references", or both "publisher" and "link". (find_sources_table) */
+function docxFindSourcesTable(body, afterIndex){
+  for (const tbl of wAll(body, 'tbl')){
+    if (afterIndex >= 0){
+      const idx = docxBodyIndexOf(body, tbl);
+      if (idx < 0 || idx < afterIndex) continue;
+    }
+    const head = wKids(tbl, 'tr').slice(0, 2).map(docxLiveText).join(' ').toLowerCase();
+    if (head.includes('source references') || (head.includes('publisher') && head.includes('link'))) return tbl;
+  }
+  return null;
+}
+
+/* Read the relationships part: relationship id -> target (URLs of links). */
+function docxReadRels(relsXml){
+  const map = {};
+  if (!relsXml) return map;
+  Array.from(relsXml.getElementsByTagNameNS('*', 'Relationship')).forEach(r => {
+    map[r.getAttribute('Id')] = r.getAttribute('Target');
+  });
+  return map;
+}
+
+/* The source rows, as arrays of cell text. (sources_rows)
+   A cell's paragraphs are joined by a line break. If a cell's hyperlink
+   points somewhere its text does not show, the target URL is added.
+   Header and title rows, empty rows and rows with fewer than 4 cells are
+   skipped. Ported as is: when a cell shows a URL and links to a slightly
+   different one, BOTH come back (the brief says to keep one: Stage 5). */
+function docxSourcesRows(tbl, rels){
+  const rows = [];
+  wKids(tbl, 'tr').forEach(tr => {
+    const cells = wKids(tr, 'tc');
+    const vals = cells.map(c => {
+      let txt = wKids(c, 'p').map(p => docxLiveText(p).trim()).filter(Boolean).join('\n');
+      wAll(c, 'hyperlink').forEach(h => {
+        const target = rels[h.getAttributeNS(R_NS, 'id')];
+        if (target && !txt.includes(target)) txt = (txt + '\n' + target).trim();
+      });
+      return txt;
+    });
+    if (!vals.some(Boolean)) return;
+    const joined = vals.join(' ').toLowerCase();
+    if (cells.length < 4 || joined.includes('complete list of source references')) return;
+    if (vals[0].trim().toLowerCase().startsWith('publisher')) return;
+    rows.push(vals);
+  });
+  return rows;
+}
+
+
+/* ===== DOCX: COMMENTS ===== */
+
+/* Comment labels. Ported from read_label() in prep_doc_v2.py.
+   A URL may contain "&", but "&https://" starts a new URL. */
+const DOCX_URL_RE         = /https?:\/\/(?:(?!&(?:amp;)?https?:\/\/)[^\s<>"])+/g;
+const DOCX_LABEL_RE       = /^\s*(link|crosslink|ref)\b\s*:?\s*(.*)$/is;
+const DOCX_PLEASE_LINK_RE = /^\s*please\s+(?:cross)?link\b(?:\s+to\b)?\s*:?\s*(.*)$/is;
+const DOCX_REFS_RE        = /^\s*refs\b\s*:?\s*(.*)$/is;
+/* What may sit beside the URLs in a URL-only comment: joining words, page
+   numbers and punctuation. Anything else makes it an editorial note. */
+const DOCX_REF_FILLER_RE  = /\b(?:and|pg|pgs|page|pages|p|pp)\b|[\d\s.,;:&()\-\u2013]/gi;
+
+/* What kind of comment is this? Returns { kind, rest }, where kind is
+   'link', 'crosslink', 'ref', 'unlabelled' (URLs only: a person decides)
+   or null (an editorial note, never actioned). (read_label) */
+function docxReadLabel(text){
+  let m = DOCX_LABEL_RE.exec(text);
+  if (m) return { kind: m[1].toLowerCase(), rest: m[2].trim() };
+  m = DOCX_PLEASE_LINK_RE.exec(text);
+  if (m) return { kind: 'link', rest: m[1].trim() };
+  m = DOCX_REFS_RE.exec(text);
+  if (m) return { kind: 'ref', rest: m[1].trim() };
+  if (/^\s*https?:\/\//.test(text) && !text.replace(DOCX_URL_RE, '').replace(DOCX_REF_FILLER_RE, '')){
+    return { kind: 'unlabelled', rest: text.trim() };
+  }
+  return { kind: null, rest: '' };
+}
+
+/* Read comments.xml and commentsExtended.xml. Returns
+   { list: [{ id, author, date, text, kind }], parentOf: { replyId: rootId } }.
+   Threads: each comment paragraph has a paraId; commentsExtended says
+   which paraId each reply hangs off (paraIdParent). */
+function docxReadComments(commentsXml, extendedXml){
+  const list = [];
+  const paraToId = {};
+  if (commentsXml){
+    wKids(commentsXml.documentElement, 'comment').forEach(c => {
+      const id = wAttr(c, 'id');
+      const paras = wKids(c, 'p');
+      const text = paras.map(docxLiveText).join(' ').trim();
+      list.push({ id, author: wAttr(c, 'author') || '', date: (wAttr(c, 'date') || '').slice(0, 10), text, kind: docxReadLabel(text).kind });
+      paras.forEach(p => { const pid = p.getAttributeNS(W14_NS, 'paraId'); if (pid) paraToId[pid] = id; });
+    });
+  }
+  const parentOf = {};
+  if (extendedXml){
+    Array.from(extendedXml.documentElement.children).forEach(ex => {
+      const parent = ex.getAttributeNS(W15_NS, 'paraIdParent');
+      const me = paraToId[ex.getAttributeNS(W15_NS, 'paraId')];
+      if (parent && me) parentOf[me] = paraToId[parent] || null;
+    });
+  }
+  return { list, parentOf };
+}
+
+
+/* ===== DOCX: TRACKED CHANGES (counting only in Stage 1) ===== */
+
+/* Formatting-change records: dropped on accept, the new formatting stays. */
+const DOCX_FORMAT_CHANGE_TAGS = ['rPrChange', 'pPrChange', 'sectPrChange', 'tblPrChange',
+  'tblGridChange', 'tcPrChange', 'trPrChange', 'tblPrExChange', 'numberingChange'];
+const DOCX_CELL_REV_TAGS = ['cellIns', 'cellDel', 'cellMerge'];
+/* w:ins / w:del inside these mark a paragraph mark or a table row, not content. */
+const DOCX_MARK_PARENTS = ['rPr', 'trPr'];
+
+/* Count the tracked changes in one XML part. Changes nothing. (count_revisions) */
+function docxCountRevisions(root){
+  const parentName = el => el.parentNode && el.parentNode.localName;
+  const content = name => wAll(root, name).filter(el => !DOCX_MARK_PARENTS.includes(parentName(el))).length;
+  const paraMark = name => wAll(root, name).filter(el => parentName(el) === 'rPr' && el.parentNode.parentNode && el.parentNode.parentNode.localName === 'pPr').length;
+  const rowRevs = ['ins', 'del'].reduce((n, name) => n + wAll(root, name).filter(el => parentName(el) === 'trPr').length, 0);
+  const sumOf = tags => tags.reduce((n, t) => n + wAll(root, t).length, 0);
+  const out = {
+    insertions: content('ins') + paraMark('ins'),
+    deletions: content('del') + paraMark('del'),
+    moves: content('moveFrom') + content('moveTo'),
+    formatting: sumOf(DOCX_FORMAT_CHANGE_TAGS),
+    table_rows_or_cells: rowRevs + sumOf(DOCX_CELL_REV_TAGS),
+  };
+  out.total = out.insertions + out.deletions + out.moves + out.formatting + out.table_rows_or_cells;
+  return out;
+}
+
+/* Is track changes switched on, and is the file locked to it? (tracking_state) */
+function docxTrackingState(settingsXml){
+  if (!settingsXml) return { on: false, locked: false };
+  const root = settingsXml.documentElement;
+  const prot = wKid(root, 'documentProtection');
+  return { on: !!wKid(root, 'trackRevisions'), locked: !!prot && wAttr(prot, 'edit') === 'trackedChanges' };
+}
+
+
+/* ===== DOCX: SITE AND PAGE NAME ===== */
+
+const DOCX_SITE_DOMAINS = { HDA: 'healthdirect.gov.au', PBB: 'pregnancybirthbaby.org.au' };
+/* The value each site gets in the Settings toggle (input[name=optSite]). */
+const DOCX_SITE_TOGGLE = { HDA: 'healthdirect', PBB: 'pbb' };
+
+/* Which site is the page for? Returns { site: 'HDA' | 'PBB' | null, how }.
+   Order: Page URL in the metadata table, then HDA or PBB as a word in the
+   file name, then the crosslink comments (3 or more, 70% to one site). (detect_site) */
+function docxDetectSite(meta, fileName, comments){
+  const url = ((meta['page url'] || {}).text || '').toLowerCase();
+  let hits = Object.keys(DOCX_SITE_DOMAINS).filter(s => url.includes(DOCX_SITE_DOMAINS[s]));
+  if (hits.length === 1) return { site: hits[0], how: 'Page URL in the metadata table' };
+
+  const base = (fileName || '').split(/[\\/]/).pop().toUpperCase();
+  const tokens = new Set(base.split(/[^A-Z]+/));
+  hits = Object.keys(DOCX_SITE_DOMAINS).filter(s => tokens.has(s));
+  if (hits.length === 1) return { site: hits[0], how: 'file name' };
+
+  const counts = { HDA: 0, PBB: 0 };
+  comments.list.forEach(c => {
+    const m = DOCX_LABEL_RE.exec(c.text);
+    if (m && m[1].toLowerCase() === 'crosslink'){
+      Object.keys(DOCX_SITE_DOMAINS).forEach(s => { if (c.text.toLowerCase().includes(DOCX_SITE_DOMAINS[s])) counts[s]++; });
+    }
+  });
+  const total = counts.HDA + counts.PBB;
+  if (total >= 3){
+    const best = counts.HDA >= counts.PBB ? 'HDA' : 'PBB';
+    if (counts[best] / total >= 0.7){
+      return { site: best, how: 'crosslinks (' + counts[best] + ' of ' + total + ' point to ' + DOCX_SITE_DOMAINS[best] + ')' };
+    }
+  }
+  return { site: null, how: 'could not tell - ask the user' };
+}
+
+/* The page name: the H1 text without the [H1] marker. (page_name)
+   Like the script, characters that cannot go in a file name become spaces. */
+function docxPageName(h1Text){
+  if (h1Text == null) return null;
+  let name = h1Text.replace(/^\s*\[H1\]\s*/i, '').trim();
+  name = name.replace(/[\\/:*?"<>|]+/g, ' ');
+  return name.replace(/\s+/g, ' ').trim() || null;
+}
+
+
+/* ===== DOCX: INSPECT ===== */
+
+/* Everything Stage 1 knows about a Word file, as plain data. Nothing in
+   the file is changed. Like the script's "inspect" command, this reads the
+   document BEFORE tracked changes are accepted (that comes in Stage 3). */
+function docxInspect(parts, fileName){
+  const body = wKid(parts.document.documentElement, 'body');
+  if (!body) throw new DocxError('This Word file has no body text.');
+
+  const numbering = new DocxNumbering(parts.styles, parts.numbering);
+  const autoLabels = docxNumberedHeadings(body, numbering);
+  const h1Index = docxFindH1(body, autoLabels);
+  const kids = Array.from(body.children);
+  const h1Text = h1Index >= 0 ? docxParaText(kids[h1Index], autoLabels).trim() : null;
+
+  // Heading labels: all of them, and those from the H1 down (the ones that
+  // stay once the top tables are removed; this is what the report counts).
+  const labels = {}, labelsFromH1 = {};
+  autoLabels.forEach((lvl, p) => {
+    const key = 'H' + lvl;
+    labels[key] = (labels[key] || 0) + 1;
+    if (h1Index >= 0 && docxBodyIndexOf(body, p) >= h1Index) labelsFromH1[key] = (labelsFromH1[key] || 0) + 1;
+  });
+
+  const meta = docxFindMeta(body);
+  const chosen = docxChooseMeta(meta);
+  const rels = docxReadRels(parts.rels);
+  const srcTable = docxFindSourcesTable(body, h1Index);
+  const sourceRows = srcTable ? docxSourcesRows(srcTable, rels) : [];
+
+  const comments = docxReadComments(parts.comments, parts.commentsExtended);
+  const kinds = { link: 0, crosslink: 0, ref: 0, unlabelled: 0, other: 0 };
+  comments.list.forEach(c => { kinds[c.kind || 'other']++; });
+  const replies = Object.keys(comments.parentOf).length;
+  const withReplies = new Set(Object.values(comments.parentOf).filter(Boolean)).size;
+
+  // Tracked changes in the body, footnotes and endnotes. (Headers and
+  // footers are ignored, so their changes are not counted.)
+  const tracked = docxCountRevisions(parts.document.documentElement);
+  ['footnotes', 'endnotes'].forEach(k => {
+    if (!parts[k]) return;
+    const c = docxCountRevisions(parts[k].documentElement);
+    Object.keys(tracked).forEach(n => { tracked[n] += c[n]; });
+  });
+
+  const site = docxDetectSite(meta, fileName, comments);
+  return {
+    file: fileName,
+    h1Found: h1Index >= 0,
+    h1Text,
+    pageName: docxPageName(h1Text),
+    site: site.site,
+    siteHow: site.how,
+    meta: Object.fromEntries(Object.entries(meta).map(([k, v]) => [k, v.text])),
+    metaTitle: chosen.title,
+    metaDescription: chosen.description,
+    metaNotes: chosen.notes,
+    headingLabels: labels,
+    headingLabelsFromH1: labelsFromH1,
+    sourcesTableFound: !!srcTable,
+    sourceRows,
+    commentCounts: kinds,
+    totalComments: comments.list.length,
+    commentReplies: replies,
+    commentsWithReplies: withReplies,
+    trackedChanges: tracked,
+    tracking: docxTrackingState(parts.settings),
+    hasFootnotes: !!parts.footnotes,
+    hasEndnotes: !!parts.endnotes,
+    headerFooterParts: parts.partNames.filter(n => /^word\/(header|footer)\d*\.xml$/.test(n)).length,
+  };
+}
+
+/* Read a File (from the picker or a drop) and inspect it. */
+async function docxInspectFile(file){
+  if (!docxCanUnzip()) throw new DocxError('This browser cannot unzip Word files. Use a current version of Chrome or Edge.');
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const parts = await docxParseParts(bytes);
+  return docxInspect(parts, file.name);
+}
+
+
+/* ===== DOCX: INSPECT VIEW (page wiring) ===== */
+
+let lastDocxInspect = null;   // result for the last file read (Stage 2 will convert it)
+
+function docxSetStatus(html){ $('#docxStatus').innerHTML = html; }
+
+/* One file at a time for now. A batch queue could call this per file. */
+async function handleDocxFile(file){
+  $('#docxInspect').innerHTML = '';
+  lastDocxInspect = null;
+  if (!file){ return; }
+  docxSetStatus('Reading ' + esc(file.name) + '…');
+  try {
+    const info = await docxInspectFile(file);
+    lastDocxInspect = info;
+    // Set the site toggle from what was found. The person can change it.
+    if (info.site){
+      const radio = document.querySelector('input[name=optSite][value="' + DOCX_SITE_TOGGLE[info.site] + '"]');
+      if (radio) radio.checked = true;
+    }
+    docxSetStatus('<span class="badge ok">Read</span> ' + esc(file.name));
+    $('#docxInspect').innerHTML = renderDocxInspect(info);
+  } catch (err){
+    console.error(err);
+    const msg = err instanceof DocxError ? err.message : 'Something went wrong while reading this file (' + err.message + '). Nothing was changed.';
+    docxSetStatus('<span class="badge err">Error</span> ' + esc(msg));
+  }
+}
+
+/* The Inspect view: counts, like the prep script's "inspect" command. */
+function renderDocxInspect(info){
+  const value = v => v ? esc(v) : '<span class="badge warn">Missing</span>';
+  const labelList = obj => Object.keys(obj).length
+    ? Object.keys(obj).sort().map(k => esc(k) + ': ' + obj[k]).join(', ')
+    : 'None';
+  const siteName = { HDA: 'Healthdirect', PBB: 'Pregnancy, Birth & Baby' };
+  const c = info.commentCounts, t = info.trackedChanges;
+
+  let h = '<div class="inspect">';
+  h += '<h3>What is in this file</h3>';
+  h += '<p class="note" style="margin-bottom:12px">Conversion from a Word file is not built yet. This shows what Transmutate found.</p>';
+  h += '<dl>';
+  h += '<dt>Page name</dt><dd>' + (info.pageName ? esc(info.pageName) : '<span class="badge err">No [H1] found</span> Add “[H1]” before the page title in Word.') + '</dd>';
+  h += '<dt>Site</dt><dd>' + (info.site
+        ? esc(siteName[info.site]) + ' <span class="how">(from the ' + esc(info.siteHow) + ')</span>'
+        : '<span class="badge warn">Not sure</span> Choose the site under Settings.') + '</dd>';
+  h += '<dt>Meta title</dt><dd>' + value(info.metaTitle) + '</dd>';
+  h += '<dt>Meta description</dt><dd>' + value(info.metaDescription) + '</dd>';
+  h += '<dt>Sources table</dt><dd>' + (info.sourcesTableFound ? info.sourceRows.length + ' source rows' : '<span class="badge warn">Not found</span>') + '</dd>';
+  h += '<dt>Heading labels from numbering</dt><dd>' + labelList(info.headingLabelsFromH1)
+        + (info.h1Found ? ' <span class="how">(from the H1 down)</span>' : '') + '</dd>';
+  h += '</dl>';
+  if (info.metaNotes.length){
+    h += '<ul>' + info.metaNotes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>';
+  }
+
+  h += '<h4>Comments: ' + info.totalComments + '</h4>';
+  h += '<ul>'
+     + '<li>Link: ' + c.link + ', Crosslink: ' + c.crosslink + ', Ref: ' + c.ref + '</li>'
+     + '<li>URLs only, no label: ' + c.unlabelled + '</li>'
+     + '<li>Other notes: ' + c.other + '</li>'
+     + '<li>Threads with replies: ' + info.commentsWithReplies + ' (' + info.commentReplies + ' replies)</li>'
+     + '</ul>';
+
+  h += '<h4>Tracked changes: ' + t.total + '</h4>';
+  h += '<ul>'
+     + '<li>Insertions: ' + t.insertions + ', deletions: ' + t.deletions + ', moves: ' + t.moves + '</li>'
+     + '<li>Formatting: ' + t.formatting + ', table rows or cells: ' + t.table_rows_or_cells + '</li>'
+     + '<li>Track changes switched on: ' + (info.tracking.on ? 'yes' : 'no')
+     + (info.tracking.locked ? ' (locked on)' : '') + '</li>'
+     + '</ul>';
+
+  h += '<h4>Other parts</h4><ul>'
+     + '<li>Headers and footers: ' + info.headerFooterParts + ' (ignored)</li>'
+     + '<li>Footnotes: ' + (info.hasFootnotes ? 'yes' : 'no') + ', endnotes: ' + (info.hasEndnotes ? 'yes' : 'no') + '</li>'
+     + '</ul>';
+  h += '</div>';
+  return h;
+}
+
+/* Called by runConvert() while the Upload tab is open. */
+function docxConvertNotReady(){
+  toast(lastDocxInspect ? 'Converting a Word file is not built yet' : 'Choose a Word file first');
+}
+
+(function wireDocxUpload(){
+  const input = $('#docxFile');
+  const zone = $('#docxDrop');
+
+  if (!docxCanUnzip()){
+    const note = $('#docxSupport');
+    note.hidden = false;
+    note.innerHTML = '<span class="badge err">Not supported</span> This browser cannot unzip Word files. Use a current version of Chrome or Edge.';
+  }
+
+  input.addEventListener('change', () => {
+    handleDocxFile(input.files[0]);
+    input.value = '';            // so choosing the same file again still works
+  });
+
+  const isFileDrag = e => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+  zone.addEventListener('dragover', e => { if (!isFileDrag(e)) return; e.preventDefault(); zone.classList.add('over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+  zone.addEventListener('drop', e => {
+    if (!isFileDrag(e)) return;
+    e.preventDefault();
+    zone.classList.remove('over');
+    const files = e.dataTransfer.files;
+    handleDocxFile(files[0]);
+    if (files.length > 1) toast('One file at a time: only ' + files[0].name + ' was read');
+  });
+
+  // A file dropped anywhere else would make the browser open it and lose
+  // the work on the page. Stop that, but only for files.
+  window.addEventListener('dragover', e => { if (isFileDrag(e)) e.preventDefault(); });
+  window.addEventListener('drop', e => { if (isFileDrag(e)) e.preventDefault(); });
+})();
+
+
+/* ===== DOCX: SELF TEST (#selftest) =====
+   For Josh: open the page with #selftest at the end of the address, pick
+   the .docx files and their expected .json files, and run the checks.
+   Each check compares one value with tests/expected/<name>.json.
+   Checks for later stages show "not built yet" instead of failing.       */
+
+/* Checks against the expected files, in report order. "stage" is the
+   stage that builds the value. Only checks for built stages are run. */
+const DOCX_BUILT_STAGE = 1;
+const DOCX_CHECKS = [
+  { key: 'site',                       stage: 1, actual: r => r.site },
+  { key: 'site_detected_from',         stage: 1, actual: r => r.siteHow },
+  { key: 'page_name',                  stage: 1, actual: r => r.pageName },
+  { key: 'meta_title',                 stage: 1, actual: r => r.metaTitle },
+  { key: 'meta_description',           stage: 1, actual: r => r.metaDescription },
+  { key: 'heading_labels_written_in',  stage: 1, actual: r => r.headingLabelsFromH1 },
+  { key: 'tracked_changes_accepted',   stage: 1, actual: r => r.trackedChanges },
+  { key: 'source_rows (count)',        stage: 1, actual: r => r.sourceRows.length, expected: e => (e.source_rows || []).length },
+  { key: 'source_rows',                stage: 1, actual: r => r.sourceRows },
+  { key: 'text_check_passed',          stage: 3 },
+  { key: 'warnings',                   stage: 3 },
+  { key: 'comments_removed_with_tables', stage: 3 },
+  { key: 'links_added',                stage: 4 },
+  { key: 'reselected',                 stage: 4 },
+  { key: 'ref_comments_deleted',       stage: 4 },
+  { key: 'comments_skipped',           stage: 4 },
+  { key: 'unlabelled_urls',            stage: 4 },
+  { key: 'new_page_recommendations',   stage: 4 },
+  { key: 'comment_threads_left',       stage: 4 },
+  { key: 'converter',                  stage: 2, note: 'sections, callouts and links from convert()' },
+];
+
+/* Compare two plain values (objects compared key by key, order ignored). */
+function docxSame(a, b){
+  if (a === b) return true;
+  if (a == null || b == null || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a), kb = Object.keys(b);
+  if (ka.length !== kb.length) return false;
+  return ka.every(k => docxSame(a[k], b[k]));
+}
+
+/* Run every check for one document. Returns [{ key, status, expected, actual }]. */
+function docxCheckOne(result, expected){
+  return DOCX_CHECKS.map(chk => {
+    if (chk.stage > DOCX_BUILT_STAGE) return { key: chk.key, status: 'not built yet', note: 'Stage ' + chk.stage + (chk.note ? ': ' + chk.note : '') };
+    const want = chk.expected ? chk.expected(expected) : expected[chk.key];
+    const got = chk.actual(result);
+    // The expected files leave out empty heading-label counts as {}.
+    return { key: chk.key, status: docxSame(want, got) ? 'pass' : 'fail', expected: want, actual: got };
+  });
+}
+
+/* Build a tiny "stored" (uncompressed) zip, for the negative tests only.
+   files: { name: text }. The CRC field is left at 0: the reader ignores it. */
+function docxTestZip(files){
+  const enc = new TextEncoder();
+  const chunks = [], central = [];
+  let offset = 0;
+  const u16 = n => [n & 255, (n >> 8) & 255];
+  const u32 = n => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >>> 24) & 255];
+  Object.entries(files).forEach(([name, text]) => {
+    const nb = enc.encode(name), data = enc.encode(text);
+    const local = [...u32(0x04034B50), ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(data.length), ...u32(data.length), ...u16(nb.length), ...u16(0)];
+    chunks.push(new Uint8Array(local), nb, data);
+    central.push(new Uint8Array([...u32(0x02014B50), ...u16(20), ...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(data.length), ...u32(data.length), ...u16(nb.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(offset)]), nb);
+    offset += local.length + nb.length + data.length;
+  });
+  const dirSize = central.reduce((n, c) => n + c.length, 0);
+  const count = Object.keys(files).length;
+  const end = new Uint8Array([...u32(0x06054B50), ...u16(0), ...u16(0), ...u16(count), ...u16(count), ...u32(dirSize), ...u32(offset), ...u16(0)]);
+  const all = [...chunks, ...central, end];
+  const out = new Uint8Array(all.reduce((n, c) => n + c.length, 0));
+  let at = 0;
+  all.forEach(c => { out.set(c, at); at += c.length; });
+  return out;
+}
+
+/* Negative tests: each must fail gracefully with a clear message, or (for
+   the readable ones) report the problem without crashing. */
+async function docxNegativeTests(){
+  const W = 'xmlns:w="' + W_NS + '"';
+  const docXml = paras => '<?xml version="1.0" encoding="UTF-8"?><w:document ' + W + '><w:body>'
+    + paras.map(t => '<w:p><w:r><w:t xml:space="preserve">' + t + '</w:t></w:r></w:p>').join('') + '</w:body></w:document>';
+  const tests = [
+    { name: 'Not a Word file (plain text)', bytes: new TextEncoder().encode('Hello, this is not a zip'), wantError: /not a Word/ },
+    { name: 'Password-protected file', bytes: new Uint8Array([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), wantError: /password/ },
+    { name: 'Damaged zip (cut short)', bytes: docxTestZip({ 'word/document.xml': docXml(['[H1] Test']) }).slice(0, 60), wantError: /damaged/ },
+    { name: 'Zip with no word/document.xml', bytes: docxTestZip({ 'hello.txt': 'hi' }), wantError: /not a Word document/ },
+    { name: 'Damaged document.xml', bytes: docxTestZip({ 'word/document.xml': '<w:document ' + W + '><w:body><w:p>' }), wantError: /damaged/ },
+    { name: 'No [H1] in the document', bytes: docxTestZip({ 'word/document.xml': docXml(['Title', 'Some text']) }), check: r => !r.h1Found && r.pageName === null },
+    { name: 'No sources table', bytes: docxTestZip({ 'word/document.xml': docXml(['[H1] Test', '[H2] Part']) }), check: r => r.h1Found && !r.sourcesTableFound },
+    { name: 'Empty comments part', bytes: docxTestZip({ 'word/document.xml': docXml(['[H1] Test']), 'word/comments.xml': '<?xml version="1.0"?><w:comments ' + W + '/>' }), check: r => r.totalComments === 0 },
+  ];
+  const out = [];
+  for (const t of tests){
+    let status, detail;
+    try {
+      const parts = await docxParseParts(t.bytes);
+      const r = docxInspect(parts, 'test.docx');
+      if (t.check){ status = t.check(r) ? 'pass' : 'fail'; detail = 'Read without crashing.'; }
+      else { status = 'fail'; detail = 'Expected an error, but the file was read.'; }
+    } catch (err){
+      const clear = err instanceof DocxError && (!t.wantError || t.wantError.test(err.message));
+      status = clear ? 'pass' : 'fail';
+      detail = (err instanceof DocxError ? 'Message: ' : 'Unexpected error: ') + err.message;
+    }
+    out.push({ name: t.name, status, detail });
+  }
+  return out;
+}
+
+/* Show a value in a table cell. */
+function docxShow(v){ return v === undefined ? '' : esc(typeof v === 'string' ? v : JSON.stringify(v, null, 1)); }
+
+let docxTestFailures = '';   // plain text, for "Copy failures"
+
+async function runDocxSelfTest(){
+  const files = Array.from($('#stFiles').files || []);
+  const stat = $('#stStat');
+  const out = $('#stOut');
+  if (!files.length){ stat.textContent = 'Choose the test files first.'; return; }
+  const stem = n => n.replace(/\.(docx|json)$/i, '');
+  const docs = files.filter(f => /\.docx$/i.test(f.name));
+  const expected = {};
+  for (const f of files.filter(f => /\.json$/i.test(f.name))){
+    try { expected[stem(f.name)] = JSON.parse(await f.text()); }
+    catch (err){ expected[stem(f.name)] = { __error: 'Could not read ' + f.name + ': ' + err.message }; }
+  }
+
+  let pass = 0, fail = 0, later = 0;
+  const failLines = [];
+  let html = '';
+  for (let i = 0; i < docs.length; i++){
+    const f = docs[i];
+    stat.textContent = 'Checking ' + (i + 1) + ' of ' + docs.length + '…';
+    const exp = expected[stem(f.name)];
+    let rows;
+    try {
+      const r = await docxInspectFile(f);
+      if (!exp) rows = [{ key: 'expected file', status: 'fail', expected: stem(f.name) + '.json', actual: 'not chosen' }];
+      else if (exp.__error) rows = [{ key: 'expected file', status: 'fail', expected: '', actual: exp.__error }];
+      else rows = docxCheckOne(r, exp);
+    } catch (err){
+      rows = [{ key: 'read the file', status: 'fail', expected: 'no error', actual: err.message }];
+    }
+    rows.forEach(row => {
+      if (row.status === 'pass') pass++;
+      else if (row.status === 'fail'){ fail++; failLines.push(f.name + ' | ' + row.key + '\n  expected: ' + JSON.stringify(row.expected) + '\n  actual:   ' + JSON.stringify(row.actual)); }
+      else later++;
+    });
+    const fails = rows.filter(r => r.status === 'fail').length;
+    html += '<table><caption>' + esc(f.name) + ' — ' + (fails ? fails + ' failed' : 'all built checks pass') + '</caption>'
+      + '<thead><tr><th scope="col">Check</th><th scope="col">Result</th><th scope="col">Expected</th><th scope="col">Actual</th></tr></thead><tbody>'
+      + rows.map(row => '<tr><td>' + esc(row.key) + '</td><td>'
+          + (row.status === 'pass' ? '<span class="badge ok">Pass</span>' : row.status === 'fail' ? '<span class="badge err">Fail</span>' : '<span class="badge info">Not built yet</span>')
+          + '</td><td>' + (row.status === 'fail' ? '<pre>' + docxShow(row.expected) + '</pre>' : esc(row.note || '')) + '</td><td>'
+          + (row.status === 'fail' ? '<pre>' + docxShow(row.actual) + '</pre>' : '') + '</td></tr>').join('')
+      + '</tbody></table>';
+  }
+
+  // Negative tests run every time, with or without files.
+  const neg = await docxNegativeTests();
+  neg.forEach(t => {
+    if (t.status === 'pass') pass++;
+    else { fail++; failLines.push('Negative test | ' + t.name + '\n  ' + t.detail); }
+  });
+  html += '<table><caption>Files that should fail gracefully</caption>'
+    + '<thead><tr><th scope="col">Test</th><th scope="col">Result</th><th scope="col">Detail</th></tr></thead><tbody>'
+    + neg.map(t => '<tr><td>' + esc(t.name) + '</td><td>' + (t.status === 'pass' ? '<span class="badge ok">Pass</span>' : '<span class="badge err">Fail</span>') + '</td><td>' + esc(t.detail) + '</td></tr>').join('')
+    + '</tbody></table>';
+
+  const unmatched = Object.keys(expected).filter(k => !docs.some(f => stem(f.name) === k));
+  if (unmatched.length) html += '<p class="note" style="margin-top:12px">Expected files with no matching Word file (skipped): ' + unmatched.length + '</p>';
+
+  out.innerHTML = html;
+  stat.textContent = pass + ' passed, ' + fail + ' failed, ' + later + ' not built yet';
+  docxTestFailures = failLines.join('\n');
+  $('#stCopy').disabled = !failLines.length;
+}
+
+(function wireDocxSelfTest(){
+  const panel = $('#selftest');
+  const show = () => { panel.hidden = location.hash !== '#selftest'; };
+  show();
+  window.addEventListener('hashchange', show);
+  $('#stRun').addEventListener('click', () => {
+    runDocxSelfTest().catch(err => { console.error(err); $('#stStat').textContent = 'The self test stopped: ' + err.message; });
+  });
+  $('#stCopy').addEventListener('click', () => copyPlain(docxTestFailures, 'Failures'));
+})();
 </script>
 </body>
 </html>
