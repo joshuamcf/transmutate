@@ -305,6 +305,22 @@
   .todo input:checked + label{color:var(--muted)}
   .todo input:checked + label .kind{color:var(--muted)}
 
+  /* Floating progress bar: one step per Done button. */
+  .float-progress{
+    position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:40;
+    width:min(360px,calc(100% - 32px));padding:12px 16px;
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:var(--raised);
+    display:flex;align-items:center;gap:12px;
+  }
+  .float-progress[hidden]{display:none}
+  .float-progress .track{flex:1;height:8px;border-radius:4px;background:var(--tint-green);overflow:hidden}
+  .float-progress .fill{height:100%;width:0;border-radius:4px;background:var(--hd-green);transition:width var(--base) var(--ease)}
+  .float-progress.complete .fill{background:var(--hd-green-text)}
+  .float-progress .count{flex:none;font-size:13px;font-weight:600;color:var(--hd-blue);font-variant-numeric:tabular-nums}
+  body.has-progress{padding-bottom:72px}
+  body.has-progress .toast{bottom:88px}
+  canvas.confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:60}
+
   .progress-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px}
   .progress-row[hidden]{display:none}
 
@@ -419,7 +435,7 @@
           <textarea id="htmlInput" class="code" spellcheck="false" placeholder="<p>Paste HTML</p>"></textarea>
         </div>
         <div class="btnrow">
-          <button class="btn primary" id="btnConvert">Convert to HTML</button>
+          <button class="btn primary" id="btnConvert">Transmutate</button>
           <button class="btn ghost" id="btnSample">Load sample</button>
           <button class="btn ghost" id="btnClear">Clear</button>
           <span class="stat" id="inputStat"></span>
@@ -504,6 +520,11 @@
   <span>Internal content tool for Healthdirect Australia staff.</span>
   <span>© Healthdirect Australia Ltd</span>
 </footer>
+
+<div class="float-progress" id="floatProgress" hidden>
+  <div class="track" role="progressbar" aria-label="Cards marked as done" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" id="floatTrack"><div class="fill" id="floatFill"></div></div>
+  <span class="count" id="floatCount">0 of 0</span>
+</div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -1815,8 +1836,17 @@ function updateProgressStat(){
   const cards = box.querySelectorAll('.field[data-key]');
   const ticks = box.querySelectorAll('.todo input[type=checkbox]');
   $('#progressRow').hidden = !cards.length;
+  $('#floatProgress').hidden = !cards.length;
+  document.body.classList.toggle('has-progress', cards.length > 0);
   if (!cards.length) return;
   const done = box.querySelectorAll('.field.done').length;
+  const pct = Math.round(done / cards.length * 100);
+  $('#floatFill').style.width = pct + '%';
+  $('#floatCount').textContent = `${done} of ${cards.length}`;
+  $('#floatProgress').classList.toggle('complete', done === cards.length);
+  const track = $('#floatTrack');
+  track.setAttribute('aria-valuemax', cards.length);
+  track.setAttribute('aria-valuenow', done);
   const ticked = [...ticks].filter(c => c.checked).length;
   $('#progressStat').textContent = `${done} of ${cards.length} done`
     + (ticks.length ? ` · ${ticked} of ${ticks.length} CTAs and images ticked` : '');
@@ -1898,6 +1928,57 @@ function renderFields(res){
   updateProgressStat();
 }
 
+/* A short confetti burst from the progress bar: pieces shoot up, then
+   fall and fade out over about two seconds. Skipped for people who ask
+   for reduced motion.                                                  */
+function confetti(){
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const canvas = document.createElement('canvas');
+  canvas.className = 'confetti';
+  document.body.appendChild(canvas);
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = innerWidth * ratio; canvas.height = innerHeight * ratio;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(ratio, ratio);
+
+  const colours = ['#009f96', '#1e4759', '#f2896f', '#f5b672'];   // brand primaries
+  const bar = $('#floatProgress').getBoundingClientRect();
+  const startX = bar.left + bar.width / 2, startY = bar.top;
+  const pieces = [];
+  for (let i = 0; i < 160; i++){
+    const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.6;     // mostly upwards
+    const speed = 12 + Math.random() * 12;
+    pieces.push({
+      x: startX + (Math.random() - 0.5) * bar.width * 0.6, y: startY,
+      vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+      w: 6 + Math.random() * 6, h: 4 + Math.random() * 4,
+      spin: Math.random() * Math.PI, turn: (Math.random() - 0.5) * 0.3,
+      colour: colours[i % colours.length]
+    });
+  }
+  const DURATION = 2000;
+  const start = performance.now();
+  function frame(now){
+    const t = now - start;
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    const fade = t < DURATION * 0.6 ? 1 : Math.max(0, 1 - (t - DURATION * 0.6) / (DURATION * 0.4));
+    pieces.forEach(p => {
+      p.vy += 0.3;              // gravity
+      p.vx *= 0.98; p.vy *= 0.98;   // air drag, so they float down
+      p.x += p.vx; p.y += p.vy; p.spin += p.turn;
+      ctx.save();
+      ctx.globalAlpha = fade;
+      ctx.translate(p.x, p.y); ctx.rotate(p.spin);
+      ctx.fillStyle = p.colour;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.spin)));   // flutter
+      ctx.restore();
+    });
+    if (t < DURATION) requestAnimationFrame(frame);
+    else canvas.remove();
+  }
+  requestAnimationFrame(frame);
+}
+
 function setCollapsed(cardEl, collapsed){
   cardEl.classList.toggle('collapsed', collapsed);
   cardEl.querySelector('.field-toggle').setAttribute('aria-expanded', String(!collapsed));
@@ -1947,6 +2028,11 @@ $('#fieldsBox').addEventListener('click', e => {
     const done = !c.classList.contains('done');
     setDone(c, done);
     if (done){ setCollapsed(c, true); c.querySelector('.field-toggle').focus(); }
+    const box = $('#fieldsBox');
+    if (done && box.querySelectorAll('.field.done').length === box.querySelectorAll('.field[data-key]').length){
+      toast('All done');
+      confetti();
+    }
     return;
   }
   const btn = e.target.closest('button[data-copy]');
@@ -2081,7 +2167,10 @@ function runConvert(){
   toast('Converted');
 }
 
-$('#btnConvert').addEventListener('click', runConvert);
+$('#btnConvert').addEventListener('click', () => {
+  runConvert();
+  if (lastResult) window.scrollTo({top: 0, behavior: 'smooth'});
+});
 ['#optDocType', '#optSite', '#optRedirects', '#optRelative'].forEach(id =>
   $(id).addEventListener('change', () => { if (lastResult) runConvert(); }));
 
@@ -2112,6 +2201,7 @@ $('#btnClear').addEventListener('click', () => {
   $('#warnings').innerHTML = ''; $('#redirectReport').innerHTML = ''; $('#reportStat').textContent = ''; $('#inputStat').textContent = '';
   $('#fieldCount').style.display = 'none';
   progressDoc = ''; $('#progressRow').hidden = true;
+  $('#floatProgress').hidden = true; document.body.classList.remove('has-progress');
   resetHtmlTab(false);
   toast('Cleared');
 });
