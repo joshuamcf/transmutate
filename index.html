@@ -91,44 +91,40 @@
      for people who ask for reduced motion (see the end of this sheet).  */
   @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
-  /* ---- Header ------------------------------------------------------- */
-  header.app{
-    background:var(--hd-blue);
-    color:#fff;
-    border-bottom:4px solid var(--hd-green);
-  }
-  .app-inner{max-width:1280px;margin:0 auto;padding:24px}
-  .title-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-  .tool-mark{flex:none;display:block;width:48px;height:48px}
-  header.app h1{margin:0;color:#fff;font-size:28px;font-weight:600;letter-spacing:0;line-height:1.15}
-  header.app .tagline{margin:4px 0 0;font-size:15px;color:#d5e0e5}
-  .tool-badge{margin-left:auto;font-size:13px;color:#d5e0e5}
-  header.app .lede{margin:16px 0 0;max-width:72ch;font-size:15px;color:#e6edf0}
+  /* ---- Header ------------------------------------------------------
+     Same canvas as the page: no band, no boxes. Spacing and the dark
+     blue title set it apart.                                           */
+  header.app{background:transparent}
+  .app-inner{max-width:1280px;margin:0 auto;padding:24px 24px 0}
+  .title-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .tool-mark{flex:none;display:block;width:40px;height:40px}
+  header.app h1{margin:0;color:var(--hd-blue);font-size:24px;font-weight:600;letter-spacing:0;line-height:1.2}
+  header.app .tagline{margin:0;font-size:14px;color:var(--muted)}
+  .tool-badge{margin-left:auto;font-size:13px;color:var(--muted)}
 
   .wrap{max-width:1280px;margin:0 auto;padding:24px 24px 48px;animation:rise .4s var(--ease) both}
 
-  /* ---- Options bar -------------------------------------------------- */
-  .options{
-    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);
-    padding:20px;margin-bottom:20px;
-    display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center;
-  }
-  .options .grp{display:flex;align-items:center;gap:8px}
-  /* the two drop-downs sit together at the start, with the tick-boxes below */
-  .options .grp:has(select){order:-1;flex-direction:column;align-items:flex-start;gap:4px;flex:0 1 360px;min-width:0}
-  .options .grp:has(select) label{font-size:13px;color:var(--muted)}
-  .options label{font-size:14px;cursor:pointer;user-select:none;color:var(--fg)}
-  .options input[type=checkbox]{width:16px;height:16px;flex:none;margin:0;accent-color:var(--hd-green-text);cursor:pointer}
-  .options select{
-    font:inherit;font-size:14px;height:40px;padding:0 12px;border:1px solid var(--line-input);border-radius:var(--radius);
-    color:var(--hd-blue);background:#fff;transition:border-color var(--fast) var(--ease),box-shadow var(--fast) var(--ease);
-  }
-  .options select{width:100%;max-width:100%}
-  .options select:hover{border-color:var(--hd-blue)}
-  .options select:focus-visible{border-color:var(--hd-green-text);box-shadow:var(--ring)}
+  /* ---- Two columns: settings + input (about a third), output (the rest) */
+  .cols{display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,2fr);gap:20px;align-items:start}
+  .side{display:flex;flex-direction:column;gap:20px;min-width:0}
+  @media (max-width:920px){.cols{grid-template-columns:minmax(0,1fr)}}
 
-  .cols{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
-  @media (max-width:920px){.cols{grid-template-columns:1fr}}
+  /* ---- Settings panel (left column) -------------------------------- */
+  .panel-title{margin:0 0 16px;font-size:16px}
+  .set-group{margin:0 0 20px;padding:0;border:0;min-width:0}
+  .set-group:last-child{margin-bottom:0}
+  .set-label{display:block;padding:0;margin:0 0 8px;font-size:13px;font-weight:600;color:var(--hd-blue)}
+  .settings select{
+    display:block;width:100%;font:inherit;font-size:14px;height:40px;padding:0 12px;
+    border:1px solid var(--line-input);border-radius:var(--radius);color:var(--hd-blue);background:#fff;
+    transition:border-color var(--fast) var(--ease),box-shadow var(--fast) var(--ease);
+  }
+  .settings select:hover{border-color:var(--hd-blue)}
+  .settings select:focus-visible{border-color:var(--hd-green-text);box-shadow:var(--ring)}
+  .chk{display:flex;align-items:flex-start;gap:8px;margin-bottom:8px}
+  .chk:last-child{margin-bottom:0}
+  .chk label{font-size:14px;line-height:1.45;cursor:pointer;color:var(--fg)}
+  input[type=checkbox]{width:16px;height:16px;flex:none;margin:2px 0 0;accent-color:var(--hd-green-text);cursor:pointer}
 
   /* ---- Panels ------------------------------------------------------- */
   .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);overflow:hidden}
@@ -207,6 +203,7 @@
   .badge.warn{background:var(--tint-orange);color:var(--hd-orange-text)}
   .badge.err{background:var(--tint-red);color:var(--hd-red-text)}
   .badge.info{background:var(--tint-blue);color:var(--hd-blue)}
+  .badge[hidden]{display:none}
   .muted{color:var(--muted);font-size:13px}
   /* the section count in the Page fields tab: plain mono number */
   .tabs .count{font-family:var(--mono);font-size:13px;font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -272,9 +269,44 @@
   .rt table{border-collapse:collapse;font-size:13px}
   .rt td,.rt th{border:1px solid var(--line);padding:4px 8px;vertical-align:top}
   .rt th{font-weight:600;background:var(--hd-blue);color:#fff}
-  .rt .place{border:1px dashed var(--hd-orange);background:var(--tint-orange);border-radius:var(--radius-sm);padding:8px 12px;margin:0 0 12px;font-size:14px;color:var(--hd-orange-text)}
-  .rt .place strong{font-weight:600}
   .field .btnrow{margin-top:12px}
+
+  /* Collapsible cards: the heading row is the toggle. */
+  .field-head{margin-bottom:0}
+  .field-toggle{
+    appearance:none;border:0;background:transparent;padding:0;margin:0;font:inherit;cursor:pointer;text-align:left;
+    display:flex;align-items:center;gap:8px;flex:1;min-width:0;min-height:32px;color:var(--hd-blue);
+  }
+  .field-toggle::before{
+    content:"";flex:none;width:8px;height:8px;margin:0 4px;
+    border-right:2px solid var(--hd-blue);border-bottom:2px solid var(--hd-blue);
+    transform:rotate(45deg);transition:transform var(--base) var(--ease);
+  }
+  .field.collapsed .field-toggle::before{transform:rotate(-45deg)}
+  .field-toggle .label{overflow-wrap:anywhere}
+  .field-toggle:focus-visible{outline-offset:4px;border-radius:var(--radius-sm)}
+  .field-body{margin-top:12px}
+  .field.collapsed .field-body{display:none}
+  .field-head .copy-inline{flex:none}
+  .field.done{background:var(--bg)}
+  .field.done .field-toggle .label{color:var(--muted)}
+  .btnrow .spacer{flex:1}
+  .btn.done-btn[aria-pressed="true"]{color:var(--hd-green-text);border-color:var(--hd-green-text)}
+
+  /* CTAs and images to add in the CMS: a tick list under the content. */
+  .todo{margin-top:12px}
+  .todo-title{margin:0 0 8px;font-size:13px;font-weight:600;color:var(--hd-blue)}
+  .todo ul{list-style:none;margin:0;padding:0}
+  .todo li{display:flex;align-items:flex-start;gap:8px;padding:8px 0;border-top:1px solid var(--line-soft);font-size:14px}
+  .todo li:first-child{border-top:0;padding-top:0}
+  .todo label{cursor:pointer;color:var(--fg);min-width:0;overflow-wrap:anywhere}
+  .todo .kind{font-weight:600;color:var(--hd-orange-text)}
+  .todo .kind.img{color:var(--hd-blue)}
+  .todo input:checked + label{color:var(--muted)}
+  .todo input:checked + label .kind{color:var(--muted)}
+
+  .progress-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px}
+  .progress-row[hidden]{display:none}
 
   /* ---- Redirect report, maintenance and help ---------------------- */
   details.redirects{margin:0 0 16px;font-size:14px}
@@ -302,8 +334,7 @@
 
   @media (max-width:600px){
     .app-inner,.wrap,footer.app{padding-left:16px;padding-right:16px}
-    header.app h1{font-size:24px}
-    .tool-mark{width:40px;height:40px}
+    header.app h1{font-size:22px}
     .tool-badge{margin-left:0;width:100%}
   }
 
@@ -324,36 +355,53 @@
       </div>
       <span class="tool-badge">Internal content tool</span>
     </div>
-    <p class="lede">Paste a reviewed Word document once the writer's comments are actioned. Transmutate swaps in the approved call-to-action snippets, points links at their current URLs from the redirect list, and splits the page into fields ready to paste into Optimizely. It reads both older Word documents and documents prepared with the maintenance-document-preparation skill.</p>
   </div>
 </header>
 
 <div class="wrap">
 
-  <!-- OPTIONS -->
-  <div class="options" aria-label="Conversion options">
-    <div class="grp">
-      <label for="optSite">This page lives on</label>
-      <select id="optSite" class="site">
-        <option value="healthdirect">Healthdirect (healthdirect.gov.au)</option>
-        <option value="pbb">Pregnancy, Birth &amp; Baby (pregnancybirthbaby.org.au)</option>
-      </select>
-    </div>
-    <div class="grp"><input type="checkbox" id="optRelative" checked><label for="optRelative">Make links to this site relative (recommended, avoids 301s)</label></div>
-    <div class="grp"><input type="checkbox" id="optRedirects" checked><label for="optRedirects">Update old URLs from the redirect list</label></div>
-    <div class="grp"><input type="checkbox" id="optNav" checked><label for="optNav">Add “On this page” nav</label></div>
-    <div class="grp"><input type="checkbox" id="optKeyFacts" checked><label for="optKeyFacts">Build “Key facts” box</label></div>
-    <div class="grp"><input type="checkbox" id="optImages" checked><label for="optImages">Turn [IMAGE] placeholders into figures</label></div>
-    <div class="grp"><input type="checkbox" id="optQuotes" checked><label for="optQuotes">Straighten smart quotes</label></div>
-    <div class="grp"><label for="optDocType">Document type</label>
-      <select id="optDocType">
-        <option value="auto" selected>Auto-detect</option>
-        <option value="standard">Standard Word doc</option>
-        <option value="prepped">Prepped (maintenance skill)</option>
-      </select></div>
-  </div>
-
   <div class="cols">
+
+    <!-- LEFT COLUMN: settings, then the paste box -->
+    <div class="side">
+
+    <!-- SETTINGS -->
+    <section class="panel settings" aria-labelledby="settingsTitle">
+      <div class="body">
+        <h2 class="panel-title" id="settingsTitle">Settings</h2>
+
+        <div class="set-group">
+          <label class="set-label" for="optSite">This page lives on</label>
+          <select id="optSite">
+            <option value="healthdirect">Healthdirect (healthdirect.gov.au)</option>
+            <option value="pbb">Pregnancy, Birth &amp; Baby (pregnancybirthbaby.org.au)</option>
+          </select>
+        </div>
+
+        <div class="set-group">
+          <label class="set-label" for="optDocType">Document type</label>
+          <select id="optDocType">
+            <option value="auto" selected>Auto-detect</option>
+            <option value="standard">Standard Word doc</option>
+            <option value="prepped">Prepped (maintenance skill)</option>
+          </select>
+        </div>
+
+        <fieldset class="set-group">
+          <legend class="set-label">Links</legend>
+          <div class="chk"><input type="checkbox" id="optRelative" checked><label for="optRelative">Make links to this site relative (recommended, avoids 301s)</label></div>
+          <div class="chk"><input type="checkbox" id="optRedirects" checked><label for="optRedirects">Update old URLs from the redirect list</label></div>
+        </fieldset>
+
+        <fieldset class="set-group">
+          <legend class="set-label">Page building</legend>
+          <div class="chk"><input type="checkbox" id="optNav" checked><label for="optNav">Add “On this page” nav</label></div>
+          <div class="chk"><input type="checkbox" id="optKeyFacts" checked><label for="optKeyFacts">Build “Key facts” box</label></div>
+          <div class="chk"><input type="checkbox" id="optImages" checked><label for="optImages">Turn [IMAGE] placeholders into figures</label></div>
+          <div class="chk"><input type="checkbox" id="optQuotes" checked><label for="optQuotes">Straighten smart quotes</label></div>
+        </fieldset>
+      </div>
+    </section>
 
     <!-- INPUT -->
     <section class="panel" aria-label="Input">
@@ -379,6 +427,8 @@
       </div>
     </section>
 
+    </div><!-- /side -->
+
     <!-- OUTPUT -->
     <section class="panel" aria-label="Output">
       <div class="tabs" role="tablist">
@@ -390,6 +440,10 @@
         <!-- Page fields (primary output) -->
         <div class="tabpane active" id="pane-fields" role="tabpanel" aria-labelledby="tab-fields">
           <p class="stat" id="reportStat"></p>
+          <div class="progress-row" id="progressRow" hidden>
+            <span class="stat" id="progressStat" aria-live="polite"></span>
+            <button class="btn ghost small" id="btnResetProgress">Reset progress</button>
+          </div>
           <div id="warnings"></div>
           <div id="redirectReport"></div>
           <div id="fieldsBox"><p class="note">Convert something to see the page fields.</p></div>
@@ -1081,13 +1135,13 @@ const forOptimizely = html => html.replace(/ aria-label="Link opens in a new tab
 
 /* Split the page into the sections shown in the Page fields tab:
    content before the first H2, Key facts, one section per H2 and Source
-   references. Callouts and images become placement notes: shown in the
-   preview, but not part of the copied content.                          */
+   references. Callouts and images are not part of the copied content:
+   they go in the section's "todos", a tick list shown under the content. */
 function buildSections(docOrder, keyFacts, fields){
   const sections = [];
-  const newSection = (kind, title, id) => ({kind, title, id: id || '', items: []});
+  const newSection = (kind, title, id) => ({kind, title, id: id || '', items: [], todos: []});
   let cur = newSection('intro', 'Before the first H2');
-  const flush = () => { if (cur.items.length) sections.push(cur); };
+  const flush = () => { if (cur.items.length || cur.todos.length) sections.push(cur); };
 
   docOrder.forEach(b => {
     if (b.kind === 'h1'){
@@ -1099,7 +1153,7 @@ function buildSections(docOrder, keyFacts, fields){
       flush();
       const items = (keyFacts && keyFacts.items) || [];
       sections.push({
-        kind:'keyfacts', title:'Key facts', id:'',
+        kind:'keyfacts', title:'Key facts', id:'', todos: [],
         items: [{html: forOptimizely(['<ul>', ...items.map(it => '    <li>' + it + '</li>'), '</ul>'].join('\n'))}],
         // Copy HTML gives the bare <li> items for the Key facts field.
         copyHtml: forOptimizely(items.map(it => '<li>' + it + '</li>').join('\n'))
@@ -1113,10 +1167,10 @@ function buildSections(docOrder, keyFacts, fields){
       return;
     }
     if (b.kind === 'cta'){
-      cur.items.push({note: ctaLabel(b), detail: b.ctaKey === 'alert' ? (b.ctaText || '') : ''});
+      cur.todos.push({type:'cta', note: ctaLabel(b), detail: straightenQuotes(b.ctaText || b.text || '')});
       return;
     }
-    if (b.kind === 'figure'){ cur.items.push({note: 'Image'}); return; }
+    if (b.kind === 'figure'){ cur.todos.push({type:'image', note: 'Image', detail: b.figText || ''}); return; }
     const html = renderBlock(b).filter(l => l !== '').join('\n');
     if (html) cur.items.push({html: forOptimizely(html)});
   });
@@ -1425,7 +1479,7 @@ function convert(rawHtml, opt){
     if (/^\[\s*\[[\s\S]*\]\s*\]$/.test(b.text)){
       const instr = b.text.replace(/^\[\s*\[\s*|\s*\]\s*\]$/g,'');
       if (opt.images && /\b(image|images|figure|diagram|illustration|picture|photo|graphic|map|table)\b/i.test(instr)){
-        b.kind = 'figure'; b.html = FIGURE_SNIPPET;
+        b.kind = 'figure'; b.html = FIGURE_SNIPPET; b.figText = instr;
         warnings.push(['warn', `Found an editorial instruction and inserted an image placeholder in its place — add the correct image. Instruction was: “${instr}”`]);
       } else {
         b.kind = 'drop';
@@ -1718,11 +1772,79 @@ const addCopy = (value, kind, label) => {
   return `<button class="btn small ${kind === 'rich' ? 'primary' : 'ghost'}" data-copy="${copyStore.length - 1}"${value ? '' : ' disabled'}>${kind === 'rich' ? 'Copy for Optimizely' : kind === 'html' ? 'Copy HTML' : 'Copy'}</button>`;
 };
 
+/* ---------- Progress: done cards and ticked CTAs / images ----------
+   Saved in the browser (localStorage) per document, so reloading the
+   page and converting the same document again brings the ticks back.
+   A document is recognised by its page title and section headings.   */
+const PROGRESS_KEY = 'transmutate.progress.v1';
+const PROGRESS_MAX_DOCS = 30;          // older documents are forgotten
+let progressDoc = '';                  // fingerprint of the current document
+let progress = {done: [], checked: []};
+
+function loadAllProgress(){
+  try { return JSON.parse(localStorage.getItem(PROGRESS_KEY)) || {}; }
+  catch (err) { return {}; }
+}
+function saveProgress(){
+  if (!progressDoc) return;
+  const all = loadAllProgress();
+  if (progress.done.length || progress.checked.length){
+    all[progressDoc] = {t: Date.now(), done: progress.done, checked: progress.checked};
+  } else {
+    delete all[progressDoc];
+  }
+  // keep only the most recent documents
+  Object.keys(all).sort((x, y) => all[y].t - all[x].t).slice(PROGRESS_MAX_DOCS).forEach(k => delete all[k]);
+  try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(all)); }
+  catch (err) { /* storage blocked: ticks still work until the page is closed */ }
+}
+/* A short text hash, so the stored key doesn't hold page content. */
+function hashText(text){
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+}
+const toggleList = (list, key, on) => {
+  const i = list.indexOf(key);
+  if (on && i < 0) list.push(key);
+  if (!on && i >= 0) list.splice(i, 1);
+};
+
+function updateProgressStat(){
+  const box = $('#fieldsBox');
+  const cards = box.querySelectorAll('.field[data-key]');
+  const ticks = box.querySelectorAll('.todo input[type=checkbox]');
+  $('#progressRow').hidden = !cards.length;
+  if (!cards.length) return;
+  const done = box.querySelectorAll('.field.done').length;
+  const ticked = [...ticks].filter(c => c.checked).length;
+  $('#progressStat').textContent = `${done} of ${cards.length} done`
+    + (ticks.length ? ` · ${ticked} of ${ticks.length} CTAs and images ticked` : '');
+}
+
+/* One collapsible card. head = what shows when collapsed. */
+function card(key, headHtml, bodyHtml, copyButtons, cardNo){
+  const done = progress.done.includes(key);
+  const bodyId = 'fb-' + hashText(key);
+  return `<div class="field${done ? ' done collapsed' : ''}" data-key="${escAttr(key)}" style="--i:${Math.min(cardNo, 12)}">`
+    + `<div class="field-head"><button type="button" class="field-toggle" aria-expanded="${done ? 'false' : 'true'}" aria-controls="${bodyId}">${headHtml}</button>`
+    + `<span class="badge ok done-badge"${done ? '' : ' hidden'}>Done</span></div>`
+    + `<div class="field-body" id="${bodyId}">${bodyHtml}`
+    + `<div class="btnrow">${copyButtons}<span class="spacer"></span>`
+    + `<button type="button" class="btn ghost small done-btn" aria-pressed="${done}">${done ? 'Mark as not done' : 'Mark as done'}</button></div>`
+    + `</div></div>`;
+}
+
 function renderFields(res){
   copyStore = [];
   const f = res.fields;
   let out = '';
   let cardNo = 0;                       // staggers the cards as they appear
+
+  // Which document is this? Restore its saved progress.
+  progressDoc = hashText([f.pageTitle || '', ...res.sections.map(sec => sec.kind + ':' + sec.title)].join('|'));
+  const saved = loadAllProgress()[progressDoc];
+  progress = {done: saved ? [...saved.done] : [], checked: saved ? [...saved.checked] : []};
 
   // Meta fields: all three for prepped docs, only what was found otherwise.
   META_FIELDS.filter(m => f.prepped || f[m.key]).forEach(m => {
@@ -1732,41 +1854,101 @@ function renderFields(res){
       const n = val.length;
       badge = `<span class="badge ${n > m.max ? 'warn' : 'ok'}">${n} characters${n > m.max ? ', over ' + m.max : ''}</span>`;
     }
-    out += `<div class="field" style="--i:${Math.min(cardNo++, 12)}"><div class="field-head"><span class="label">${m.label}</span>${badge}<span class="spacer"></span>${addCopy(val, 'text', m.label)}</div>`
-         + (val ? `<div class="field-value">${esc(val)}</div>` : '<div class="field-value empty">Not found in the pasted content.</div>')
-         + `</div>`;
+    const head = `<span class="label">${m.label}</span>${badge}`;
+    const body = val ? `<div class="field-value">${esc(val)}</div>` : '<div class="field-value empty">Not found in the pasted content.</div>';
+    out += card('meta:' + m.key, head, body, addCopy(val, 'text', m.label), cardNo++);
   });
 
   // One card per section, in page order (matches the Structure preview).
+  const seen = {};
   res.sections.forEach(sec => {
-    const view = sec.items.map(it => it.html
-      ? it.html
-      : `<div class="place"><strong>Add ${esc(it.note)} here</strong>${it.detail ? '. ' + esc(it.detail) : ''}</div>`
-    ).join('\n');
+    const n = seen[sec.kind] = (seen[sec.kind] || 0) + 1;
+    const key = sec.kind + ':' + n + ':' + sec.title;
+    const view = sec.items.filter(it => it.html).map(it => it.html).join('\n');
 
-    let head = `<span class="badge info">${SECTION_TAGS[sec.kind] || 'Section'}</span>`;
-    let meta = '';
+    // Key facts needs no second label: its tag already says it.
+    const head = `<span class="badge info">${SECTION_TAGS[sec.kind] || 'Section'}</span>`
+      + (sec.kind === 'keyfacts' ? '' : ` <span class="label">${esc(sec.title)}</span>`);
+    let body = '';
     if (sec.kind === 'h2' || sec.kind === 'refs'){
-      meta += `<div class="meta-row"><span class="k">Title</span><span class="v">${esc(sec.title)}</span>${addCopy(sec.title, 'text', 'Title')}</div>`;
-      if (sec.id) meta += `<div class="meta-row"><span class="k">ID</span><code>${esc(sec.id)}</code>${addCopy(sec.id, 'text', 'ID')}</div>`;
-    } else {
-      head += ` <span class="label">${esc(sec.title)}</span>`;
+      body += `<div class="meta-row"><span class="k">Title</span><span class="v">${esc(sec.title)}</span>${addCopy(sec.title, 'text', 'Title')}</div>`;
+      if (sec.id) body += `<div class="meta-row"><span class="k">ID</span><code>${esc(sec.id)}</code>${addCopy(sec.id, 'text', 'ID')}</div>`;
     }
-    out += `<div class="field" style="--i:${Math.min(cardNo++, 12)}"><div class="field-head">${head}</div>${meta}`
-         + `<div class="rt">${view || '<p class="empty">No content.</p>'}</div>`
-         + `<div class="btnrow">${addCopy(sec.copyHtml, 'rich', sec.title)}${addCopy(sec.copyHtml, 'html', sec.title + ' HTML')}</div>`
-         + `</div>`;
+    body += `<div class="rt">${view || '<p class="empty">No content.</p>'}</div>`;
+
+    // CTAs and images sit outside the content, each with a tick box.
+    if (sec.todos.length){
+      body += `<div class="todo"><p class="todo-title">Add in the CMS</p><ul>`
+        + sec.todos.map((t, i) => {
+            const tKey = key + '#' + i + ':' + t.note;
+            const id = 'td-' + hashText(tKey);
+            const on = progress.checked.includes(tKey);
+            return `<li><input type="checkbox" id="${id}" data-key="${escAttr(tKey)}"${on ? ' checked' : ''}>`
+              + `<label for="${id}"><span class="kind${t.type === 'image' ? ' img' : ''}">${esc(t.note)}</span>${t.detail ? ': ' + esc(t.detail) : ''}</label></li>`;
+          }).join('')
+        + `</ul></div>`;
+    }
+    out += card(key, head, body, addCopy(sec.copyHtml, 'rich', sec.title) + addCopy(sec.copyHtml, 'html', sec.title + ' HTML'), cardNo++);
   });
 
   $('#fieldsBox').innerHTML = out || '<p class="note">No page fields found in this content.</p>';
   const fc = $('#fieldCount');
   fc.style.display = res.sections.length ? '' : 'none';
   fc.textContent = res.sections.length;
+  updateProgressStat();
 }
+
+function setCollapsed(cardEl, collapsed){
+  cardEl.classList.toggle('collapsed', collapsed);
+  cardEl.querySelector('.field-toggle').setAttribute('aria-expanded', String(!collapsed));
+}
+
+function setDone(cardEl, done){
+  cardEl.classList.toggle('done', done);
+  cardEl.querySelector('.done-badge').hidden = !done;
+  const btn = cardEl.querySelector('.done-btn');
+  btn.setAttribute('aria-pressed', String(done));
+  btn.textContent = done ? 'Mark as not done' : 'Mark as done';
+  toggleList(progress.done, cardEl.dataset.key, done);
+  saveProgress();
+  updateProgressStat();
+}
+
+// Tick boxes for CTAs and images
+$('#fieldsBox').addEventListener('change', e => {
+  const box = e.target.closest('.todo input[type=checkbox]');
+  if (!box) return;
+  toggleList(progress.checked, box.dataset.key, box.checked);
+  saveProgress();
+  updateProgressStat();
+});
+
+// Clear every done mark and tick for this document
+$('#btnResetProgress').addEventListener('click', () => {
+  if (!confirm('Clear all done marks and ticks for this document?')) return;
+  progress = {done: [], checked: []};
+  saveProgress();
+  $('#fieldsBox').querySelectorAll('.field[data-key]').forEach(c => { setDone(c, false); setCollapsed(c, false); });
+  $('#fieldsBox').querySelectorAll('.todo input[type=checkbox]').forEach(c => { c.checked = false; });
+  updateProgressStat();
+  toast('Progress reset');
+});
 
 $('#fieldsBox').addEventListener('click', e => {
   // Links in the preview don't go anywhere (relative links would open file:// pages).
   if (e.target.closest('.rt a')){ e.preventDefault(); return; }
+  // Heading row: open or close the card
+  const toggle = e.target.closest('.field-toggle');
+  if (toggle){ const c = toggle.closest('.field'); setCollapsed(c, !c.classList.contains('collapsed')); return; }
+  // Mark as done: close the card; Mark as not done: leave it open
+  const doneBtn = e.target.closest('.done-btn');
+  if (doneBtn){
+    const c = doneBtn.closest('.field');
+    const done = !c.classList.contains('done');
+    setDone(c, done);
+    if (done){ setCollapsed(c, true); c.querySelector('.field-toggle').focus(); }
+    return;
+  }
   const btn = e.target.closest('button[data-copy]');
   if (!btn) return;
   const item = copyStore[+btn.dataset.copy];
@@ -1929,6 +2111,7 @@ $('#btnClear').addEventListener('click', () => {
   $('#previewBox').innerHTML = '<p class="note">Convert something to preview it.</p>';
   $('#warnings').innerHTML = ''; $('#redirectReport').innerHTML = ''; $('#reportStat').textContent = ''; $('#inputStat').textContent = '';
   $('#fieldCount').style.display = 'none';
+  progressDoc = ''; $('#progressRow').hidden = true;
   resetHtmlTab(false);
   toast('Cleared');
 });
