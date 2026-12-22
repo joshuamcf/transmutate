@@ -114,13 +114,19 @@
   .set-group{margin:0 0 20px;padding:0;border:0;min-width:0}
   .set-group:last-child{margin-bottom:0}
   .set-label{display:block;padding:0;margin:0 0 8px;font-size:13px;font-weight:600;color:var(--hd-blue)}
-  .settings select{
-    display:block;width:100%;font:inherit;font-size:14px;height:40px;padding:0 12px;
-    border:1px solid var(--line-input);border-radius:var(--radius);color:var(--hd-blue);background:#fff;
-    transition:border-color var(--fast) var(--ease),box-shadow var(--fast) var(--ease);
+  /* Segmented toggle: radio buttons drawn as one bar of options. */
+  .seg{display:flex;border:1px solid var(--line-input);border-radius:var(--radius);overflow:hidden;background:#fff}
+  .seg input{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
+  .seg label{
+    flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;text-align:center;
+    min-height:40px;padding:6px 8px;font-size:14px;line-height:1.3;cursor:pointer;user-select:none;color:var(--hd-blue);
+    border-left:1px solid var(--line-input);
+    transition:background-color var(--fast) var(--ease),color var(--fast) var(--ease);
   }
-  .settings select:hover{border-color:var(--hd-blue)}
-  .settings select:focus-visible{border-color:var(--hd-green-text);box-shadow:var(--ring)}
+  .seg input:first-child + label{border-left:0}
+  .seg label:hover{background:var(--surface-tonal)}
+  .seg input:checked + label{background:var(--hd-green-text);color:#fff;font-weight:600}
+  .seg input:focus-visible + label{box-shadow:inset 0 0 0 3px rgba(0,159,150,.5)}
   .chk{display:flex;align-items:flex-start;gap:8px;margin-bottom:8px}
   .chk:last-child{margin-bottom:0}
   .chk label{font-size:14px;line-height:1.45;cursor:pointer;color:var(--fg)}
@@ -386,22 +392,28 @@
       <div class="body">
         <h2 class="panel-title" id="settingsTitle">Settings</h2>
 
-        <div class="set-group">
-          <label class="set-label" for="optSite">This page lives on</label>
-          <select id="optSite">
-            <option value="healthdirect">Healthdirect (healthdirect.gov.au)</option>
-            <option value="pbb">Pregnancy, Birth &amp; Baby (pregnancybirthbaby.org.au)</option>
-          </select>
-        </div>
+        <!-- Toggles: one click to switch. Each is a group of radio buttons. -->
+        <fieldset class="set-group" id="optSite">
+          <legend class="set-label">This page lives on</legend>
+          <div class="seg">
+            <input type="radio" name="optSite" id="siteHd" value="healthdirect" checked>
+            <label for="siteHd" title="healthdirect.gov.au">Healthdirect</label>
+            <input type="radio" name="optSite" id="sitePbb" value="pbb">
+            <label for="sitePbb" title="pregnancybirthbaby.org.au">Pregnancy, Birth &amp; Baby</label>
+          </div>
+        </fieldset>
 
-        <div class="set-group">
-          <label class="set-label" for="optDocType">Document type</label>
-          <select id="optDocType">
-            <option value="auto" selected>Auto-detect</option>
-            <option value="standard">Standard Word doc</option>
-            <option value="prepped">Prepped (maintenance skill)</option>
-          </select>
-        </div>
+        <fieldset class="set-group" id="optDocType">
+          <legend class="set-label">Document type</legend>
+          <div class="seg">
+            <input type="radio" name="optDocType" id="docAuto" value="auto" checked>
+            <label for="docAuto">Auto-detect</label>
+            <input type="radio" name="optDocType" id="docStd" value="standard">
+            <label for="docStd" title="Standard Word doc">Standard</label>
+            <input type="radio" name="optDocType" id="docPrep" value="prepped">
+            <label for="docPrep" title="Prepped with the maintenance skill">Prepped</label>
+          </div>
+        </fieldset>
 
         <fieldset class="set-group">
           <legend class="set-label">Links</legend>
@@ -1672,14 +1684,14 @@ let currentHtml = '';       // full HTML, only filled when "Generate full HTML" 
 
 function opts(){
   return {
-    site:     $('#optSite').value,          // 'healthdirect' | 'pbb'
+    site:     $('input[name=optSite]:checked').value,          // 'healthdirect' | 'pbb'
     redirects:$('#optRedirects').checked,
     relative: $('#optRelative').checked,
     nav:      $('#optNav').checked,
     keyFacts: $('#optKeyFacts').checked,
     images:   $('#optImages').checked,
     quotes:   $('#optQuotes').checked,
-    docType:  $('#optDocType').value,     // 'auto' | 'standard' | 'prepped'
+    docType:  $('input[name=optDocType]:checked').value,     // 'auto' | 'standard' | 'prepped'
   };
 }
 
