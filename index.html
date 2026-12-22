@@ -11,21 +11,29 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
   /* =====================================================================
      Healthdirect Australia design tokens
      Source: Corporate Brand Guidelines (Dec 2023).
-     Dark blue leads, Green is the "go" accent, Orange/Yellow are used
-     sparingly, Red is for genuine alerts only. Body text is 80% black.
-     Green, Orange and Yellow are fills only on white — their text-safe
-     versions (--hd-green-text, --hd-orange-text) are used for text.
+     Dark blue leads, Green is the one accent (primary action, selection,
+     focus), Orange/Yellow are used sparingly, Red is for genuine alerts
+     only. Green, Orange and Yellow are fills only on white — their
+     text-safe versions (--hd-green-text, --hd-orange-text) are for text.
+
+     Design pass (Dec 2026), following the "unslop" skill:
+     - spacing on a 4px grid (4, 8, 12, 16, 20, 24, 32, 48)
+     - quiet chrome: tinted neutrals, hairline borders, one accent
+     - radius by size: tags 4, controls 8, cards 8, panels 12
+     - weights 400 / 600 only, sentence case, no uppercase tracked labels
+     - one easing curve, hover = colour change only, one entrance on load
      ===================================================================== */
   :root{
     --hd-blue:#1e4759;          /* primary: headings, brand fields */
     --hd-blue-deep:#143240;     /* deeper navy for dark backgrounds */
     --hd-green:#009f96;         /* accent (fills, graphics) */
     --hd-green-text:#06756e;    /* text-safe green (4.8:1 on white) */
+    --hd-green-hover:#055e58;
     --hd-orange:#f2896f;        /* fills only */
     --hd-orange-text:#8f3a24;   /* text-safe orange on tints */
     --hd-yellow:#f5b672;        /* fills only */
@@ -33,14 +41,15 @@
     --hd-red-text:#a23034;
     --hd-white:#ffffff;
 
-    --fg:#58585a;               /* 80% black — body copy */
-    --fg-2:#41484c;
-    --muted:#4d5f66;            /* captions, hints (5.5:1) */
-    --bg:#f8fafb;               /* page canvas */
+    /* Neutral ramp, tinted very slightly toward Dark blue */
+    --fg:#58585a;               /* 80% black — body copy (brand) */
+    --fg-2:#41484c;             /* darker body, for code and dense text */
+    --muted:#4d5f66;            /* captions, hints, meta (5.5:1) */
+    --bg:#f6f8f9;               /* page canvas */
     --surface:#ffffff;
-    --surface-tonal:#f4f6f7;    /* 5% dark blue */
-    --line:#c1c7cc;             /* standard 1px border */
-    --line-soft:#e1e3e4;
+    --surface-tonal:#eff3f4;    /* raised: inputs, active rows, code */
+    --line:rgba(30,71,89,.14);  /* hairline for cards and panels */
+    --line-soft:rgba(30,71,89,.08);
     --line-input:#72787c;       /* form-control borders (4.5:1) so inputs are clearly visible */
 
     --tint-blue:#e9edee;        /* 10% dark blue */
@@ -49,13 +58,14 @@
     --tint-yellow:#fef7f1;
     --tint-red:#fbe3e4;
 
-    --radius:8px;
-    --radius-sm:4px;
+    --radius-lg:12px;           /* panels */
+    --radius:8px;               /* cards, buttons, inputs */
+    --radius-sm:4px;            /* tags, inner boxes */
     --ring:0 0 0 3px rgba(0,159,150,.35);
-    --raised:0 8px 24px rgba(30,71,89,.10);
-    --ease:cubic-bezier(.2,0,0,1);
+    --raised:0 8px 24px rgba(30,71,89,.08);
+    --ease:cubic-bezier(.22,1,.36,1);
     --fast:150ms;
-    --base:240ms;
+    --base:200ms;
 
     --mono:ui-monospace,"Cascadia Mono","SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
     --sans:"Open Sans",Arial,Helvetica,sans-serif;
@@ -67,22 +77,19 @@
     color:var(--fg);
     background:var(--bg);
     line-height:1.6;
-    font-size:16px;
+    font-size:15px;
     -webkit-font-smoothing:antialiased;
   }
-  h1,h2,h3{color:var(--hd-blue);line-height:1.25}
+  h1,h2,h3{color:var(--hd-blue);line-height:1.25;font-weight:600}
   a{color:var(--hd-green-text);text-underline-offset:2px}
   a:hover{color:var(--hd-blue)}
-  code{font-family:var(--mono);font-size:.9em;background:var(--surface-tonal);padding:1px 6px;border-radius:var(--radius-sm);color:var(--hd-blue)}
+  code{font-family:var(--mono);font-size:.9em;background:var(--surface-tonal);padding:0 4px;border-radius:var(--radius-sm);color:var(--hd-blue)}
   :focus-visible{outline:2px solid var(--hd-green-text);outline-offset:2px}
 
   /* ---- Motion --------------------------------------------------------
-     Short, purposeful (150–400ms) and always switched off for people who
-     ask for reduced motion (see the block at the end of this sheet).    */
+     One entrance for the main content, nothing that loops. Switched off
+     for people who ask for reduced motion (see the end of this sheet).  */
   @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-  @keyframes fadein{from{opacity:0}to{opacity:1}}
-  @keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.12);opacity:1}100%{transform:scale(1)}}
-  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(0,159,150,.55)}100%{box-shadow:0 0 0 10px rgba(0,159,150,0)}}
 
   /* ---- Header ------------------------------------------------------- */
   header.app{
@@ -90,41 +97,30 @@
     color:#fff;
     border-bottom:4px solid var(--hd-green);
   }
-  .app-inner{max-width:1280px;margin:0 auto;padding:22px 24px 26px}
-  .tool-badge{
-    font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
-    color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:3px 12px;
-    margin-left:auto;align-self:flex-start;animation:fadein .5s var(--ease) .1s both;
-  }
+  .app-inner{max-width:1280px;margin:0 auto;padding:24px}
   .title-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-  .tool-mark{
-    flex:none;display:flex;align-items:center;justify-content:center;width:60px;height:60px;
-    font-size:32px;line-height:1;background:var(--hd-blue-deep);border:1.5px solid rgba(255,255,255,.35);border-radius:12px;
-    animation:rise .5s var(--ease) .1s both;
-  }
-  header.app h1{
-    margin:0;color:#fff;font-size:32px;font-weight:700;letter-spacing:-.02em;line-height:1.15;
-    animation:rise .5s var(--ease) .15s both;
-  }
-  header.app .tagline{margin:2px 0 0;font-size:16px;color:#fff;animation:rise .5s var(--ease) .22s both}
-  header.app .lede{margin:16px 0 0;max-width:78ch;font-size:15px;color:#e6edf0;animation:rise .5s var(--ease) .3s both}
+  .tool-mark{flex:none;display:block;width:48px;height:48px}
+  header.app h1{margin:0;color:#fff;font-size:28px;font-weight:600;letter-spacing:0;line-height:1.15}
+  header.app .tagline{margin:4px 0 0;font-size:15px;color:#d5e0e5}
+  .tool-badge{margin-left:auto;font-size:13px;color:#d5e0e5}
+  header.app .lede{margin:16px 0 0;max-width:72ch;font-size:15px;color:#e6edf0}
 
-  .wrap{max-width:1280px;margin:0 auto;padding:24px 24px 56px}
+  .wrap{max-width:1280px;margin:0 auto;padding:24px 24px 48px;animation:rise .4s var(--ease) both}
 
   /* ---- Options bar -------------------------------------------------- */
   .options{
-    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
-    padding:16px 18px;margin-bottom:20px;
-    display:flex;flex-wrap:wrap;gap:14px 32px;align-items:center;
-    animation:rise .45s var(--ease) .1s both;
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);
+    padding:20px;margin-bottom:20px;
+    display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center;
   }
-  .options .grp{display:flex;align-items:center;gap:10px}
+  .options .grp{display:flex;align-items:center;gap:8px}
   /* the two drop-downs sit together at the start, with the tick-boxes below */
   .options .grp:has(select){order:-1;flex-direction:column;align-items:flex-start;gap:4px;flex:0 1 360px;min-width:0}
-  .options label{font-size:14px;cursor:pointer;user-select:none;color:var(--fg-2)}
-  .options input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:var(--hd-green-text);cursor:pointer}
+  .options .grp:has(select) label{font-size:13px;color:var(--muted)}
+  .options label{font-size:14px;cursor:pointer;user-select:none;color:var(--fg)}
+  .options input[type=checkbox]{width:16px;height:16px;flex:none;margin:0;accent-color:var(--hd-green-text);cursor:pointer}
   .options select{
-    font:inherit;font-size:14px;padding:7px 10px;border:1px solid var(--line-input);border-radius:var(--radius-sm);
+    font:inherit;font-size:14px;height:40px;padding:0 12px;border:1px solid var(--line-input);border-radius:var(--radius);
     color:var(--hd-blue);background:#fff;transition:border-color var(--fast) var(--ease),box-shadow var(--fast) var(--ease);
   }
   .options select{width:100%;max-width:100%}
@@ -135,45 +131,40 @@
   @media (max-width:920px){.cols{grid-template-columns:1fr}}
 
   /* ---- Panels ------------------------------------------------------- */
-  .panel{
-    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;
-    animation:rise .5s var(--ease) both;
-  }
-  .cols > .panel:nth-child(1){animation-delay:.15s}
-  .cols > .panel:nth-child(2){animation-delay:.22s}
-  .panel .body{padding:18px}
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);overflow:hidden}
+  .panel .body{padding:20px}
 
   /* ---- Tabs --------------------------------------------------------- */
-  .tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);background:var(--bg);overflow-x:auto}
+  .tabs{display:flex;gap:4px;padding:0 8px;border-bottom:1px solid var(--line);background:var(--surface);overflow-x:auto}
   .tabs button{
     position:relative;appearance:none;border:0;background:transparent;cursor:pointer;white-space:nowrap;
-    padding:13px 16px;font:inherit;font-size:14px;font-weight:600;color:var(--muted);
-    transition:color var(--fast) var(--ease),background var(--fast) var(--ease);
+    display:flex;align-items:center;gap:8px;height:48px;padding:0 12px;font:inherit;font-size:14px;font-weight:400;color:var(--muted);
+    transition:color var(--fast) var(--ease);
   }
   .tabs button::after{
-    content:"";position:absolute;left:12px;right:12px;bottom:0;height:3px;border-radius:3px 3px 0 0;
-    background:var(--hd-green);transform:scaleX(0);transform-origin:center;transition:transform var(--base) var(--ease);
+    content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:2px;
+    background:var(--hd-green-text);opacity:0;transition:opacity var(--fast) var(--ease);
   }
-  .tabs button:hover{color:var(--hd-blue);background:var(--surface-tonal)}
-  .tabs button[aria-selected="true"]{color:var(--hd-blue);background:var(--surface)}
-  .tabs button[aria-selected="true"]::after{transform:scaleX(1)}
-  .tabs button:focus-visible{outline-offset:-3px}
+  .tabs button:hover{color:var(--hd-blue)}
+  .tabs button[aria-selected="true"]{color:var(--hd-blue);font-weight:600}
+  .tabs button[aria-selected="true"]::after{opacity:1}
+  .tabs button:focus-visible{outline-offset:-4px}
   .tabpane{display:none}
-  .tabpane.active{display:block;animation:rise .3s var(--ease) both}
+  .tabpane.active{display:block}
 
   /* ---- Paste / output areas ---------------------------------------- */
   .editor{
     min-height:300px;max-height:55vh;overflow:auto;
     border:1px dashed var(--line-input);border-radius:var(--radius);background:var(--surface);
-    padding:14px 16px;font-size:15px;
-    transition:border-color var(--fast) var(--ease),box-shadow var(--fast) var(--ease),background var(--fast) var(--ease);
+    padding:12px 16px;font-size:15px;
+    transition:border-color var(--fast) var(--ease),box-shadow var(--fast) var(--ease),background-color var(--fast) var(--ease);
   }
   .editor:hover{border-color:var(--hd-blue);background:var(--bg)}
   .editor:empty:before{content:attr(data-ph);color:var(--muted)}
   .editor:focus{outline:none;border-style:solid;border-color:var(--hd-green-text);box-shadow:var(--ring);background:var(--surface)}
   .editor h1,.editor h2,.editor h3{color:var(--hd-blue)}
   textarea.code{
-    width:100%;min-height:300px;max-height:55vh;
+    display:block;width:100%;min-height:300px;max-height:55vh;
     font-family:var(--mono);font-size:13px;line-height:1.6;
     border:1px solid var(--line-input);border-radius:var(--radius);padding:12px;resize:vertical;
     color:var(--fg-2);background:var(--bg);
@@ -188,126 +179,122 @@
   }
 
   /* ---- Buttons ------------------------------------------------------ */
-  /* Primary = Green fill. The text-safe green is used so white text passes AA. */
+  /* Primary = the green accent. The text-safe green is used so white text passes AA.
+     Secondary = white with a visible border. Hover changes colour only; press nudges down. */
   .btn{
-    appearance:none;cursor:pointer;font:inherit;font-size:14px;font-weight:600;line-height:1.2;
-    border-radius:var(--radius-sm);padding:11px 18px;min-height:44px;border:1px solid transparent;
-    transition:background var(--fast) var(--ease),color var(--fast) var(--ease),border-color var(--fast) var(--ease),
-               transform var(--fast) var(--ease),box-shadow var(--fast) var(--ease);
+    appearance:none;cursor:pointer;font:inherit;font-size:14px;font-weight:600;line-height:1;
+    display:inline-flex;align-items:center;justify-content:center;
+    border-radius:var(--radius);padding:0 16px;height:40px;border:1px solid transparent;
+    transition:background-color var(--fast) var(--ease),color var(--fast) var(--ease),border-color var(--fast) var(--ease),
+               transform var(--fast) var(--ease);
   }
   .btn.primary{background:var(--hd-green-text);color:#fff}
-  .btn.primary:hover:not(:disabled){background:#055e58;transform:translateY(-1px);box-shadow:var(--raised)}
-  .btn.ghost{background:#fff;color:var(--hd-blue);border-color:var(--hd-blue)}
-  .btn.ghost:hover:not(:disabled){background:var(--tint-blue);transform:translateY(-1px)}
-  .btn:active:not(:disabled){transform:translateY(0);box-shadow:none}
-  .btn.small{padding:6px 12px;min-height:34px;font-size:13px}
+  .btn.primary:hover:not(:disabled){background:var(--hd-green-hover)}
+  .btn.ghost{background:#fff;color:var(--hd-blue);border-color:var(--line-input)}
+  .btn.ghost:hover:not(:disabled){background:var(--surface-tonal);border-color:var(--hd-blue)}
+  .btn:active:not(:disabled){transform:scale(.98)}
+  .btn.small{padding:0 12px;height:32px;font-size:13px}
   .btn:focus-visible{box-shadow:var(--ring)}
   .btn:disabled{opacity:.5;cursor:not-allowed}
-  .btn.pulse{animation:pulse .6s var(--ease)}
-  .btnrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px}
+  .btn.copied,.btn.copied:hover:not(:disabled){background:var(--tint-green);color:var(--hd-green-text);border-color:var(--hd-green-text)}
+  .btnrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}
 
   /* ---- Messages / report ------------------------------------------- */
-  .note{font-size:14px;color:var(--muted);margin:0 0 14px}
-  .badge{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.02em;border-radius:999px;padding:2px 10px;vertical-align:middle}
+  .note{font-size:14px;color:var(--muted);margin:0 0 16px}
+  /* Badges are quiet tags: small, square-ish, sentence case */
+  .badge{display:inline-block;font-size:12px;font-weight:600;line-height:20px;border-radius:var(--radius-sm);padding:0 8px;vertical-align:middle}
   .badge.ok{background:var(--tint-green);color:var(--hd-green-text)}
   .badge.warn{background:var(--tint-orange);color:var(--hd-orange-text)}
   .badge.err{background:var(--tint-red);color:var(--hd-red-text)}
   .badge.info{background:var(--tint-blue);color:var(--hd-blue)}
   .muted{color:var(--muted);font-size:13px}
+  /* the section count in the Page fields tab: plain mono number */
+  .tabs .count{font-family:var(--mono);font-size:13px;font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
 
   ul.report{list-style:none;margin:0;padding:0}
   ul.report li{
-    padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--hd-blue);border-radius:var(--radius-sm);
-    margin-bottom:8px;font-size:14px;background:#fff;animation:rise .35s var(--ease) both;
+    padding:8px 12px;border:1px solid var(--line);border-left:4px solid var(--hd-blue);border-radius:var(--radius-sm);
+    margin-bottom:8px;font-size:14px;background:#fff;
   }
-  ul.report li:nth-child(2){animation-delay:.05s}
-  ul.report li:nth-child(3){animation-delay:.1s}
-  ul.report li:nth-child(n+4){animation-delay:.15s}
   ul.report li .what{font-weight:600}
   ul.report li code{word-break:break-all}
 
   .toast{
-    position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);
-    background:var(--hd-blue);color:#fff;padding:11px 20px;border-radius:999px;font-size:14px;font-weight:600;
+    position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(8px);
+    background:var(--hd-blue);color:#fff;padding:12px 20px;border-radius:var(--radius);font-size:14px;
     box-shadow:var(--raised);opacity:0;pointer-events:none;
     transition:opacity var(--base) var(--ease),transform var(--base) var(--ease);z-index:50;
   }
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-  .stat{font-size:13px;color:var(--muted)}
+  .stat{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
   .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0}
 
   /* ---- Structure preview (outline) --------------------------------- */
-  .outline{border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;background:#fff;max-height:65vh;overflow:auto}
+  /* Tags echo the [H2] / [CTA] markers writers use in Word: mono, small, fixed width. */
+  .outline{border:1px solid var(--line);border-radius:var(--radius);padding:4px 16px;background:#fff;max-height:65vh;overflow:auto}
   .outline ol{list-style:none;margin:0;padding:0}
-  .outline li{
-    display:flex;align-items:baseline;gap:10px;padding:7px 0;border-bottom:1px solid var(--line-soft);font-size:14px;
-    animation:rise .3s var(--ease) both;
-  }
-  .outline li:nth-child(2){animation-delay:.03s}
-  .outline li:nth-child(3){animation-delay:.06s}
-  .outline li:nth-child(4){animation-delay:.09s}
-  .outline li:nth-child(n+5){animation-delay:.12s}
+  .outline li{display:flex;align-items:baseline;gap:12px;padding:8px 0;border-bottom:1px solid var(--line-soft);font-size:14px}
   .outline li:last-child{border-bottom:0}
-  .outline .tag{flex:none;min-width:48px;text-align:center;font-size:11px;font-weight:700;letter-spacing:.04em;border-radius:var(--radius-sm);padding:1px 7px;background:var(--tint-blue);color:var(--hd-blue)}
-  .outline li.h1 .text,.outline li.h2 .text{font-weight:700;color:var(--hd-blue)}
+  .outline .tag{
+    flex:none;width:80px;font-family:var(--mono);font-size:12px;line-height:20px;font-weight:400;
+    color:var(--muted);font-variant-numeric:tabular-nums;
+  }
+  .outline li.h1 .text,.outline li.h2 .text{font-weight:600;color:var(--hd-blue)}
   .outline li.h1 .text{font-size:16px}
-  .outline .tag.kf{background:var(--tint-green);color:var(--hd-green-text)}
-  .outline .tag.cta{background:var(--tint-orange);color:var(--hd-orange-text)}
-  .outline .tag.em{background:var(--tint-red);color:var(--hd-red-text)}
-  .outline .tag.img{background:var(--surface-tonal);color:var(--muted)}
+  .outline li.h1 .tag,.outline li.h2 .tag{color:var(--hd-blue)}
+  .outline .tag.kf{color:var(--hd-green-text)}
+  .outline .tag.cta{color:var(--hd-orange-text)}
+  .outline .tag.em{color:var(--hd-red-text)}
   .outline .id,.outline .detail{color:var(--muted);font-size:12px}
   .outline .id{font-family:var(--mono)}
 
   /* ---- Page fields -------------------------------------------------- */
   .field{
-    border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin-bottom:14px;background:#fff;
-    transition:border-color var(--base) var(--ease),box-shadow var(--base) var(--ease);
-    animation:rise .4s var(--ease) both;animation-delay:calc(var(--i,0) * 45ms);
+    border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:12px;background:#fff;
+    transition:border-color var(--fast) var(--ease);
   }
-  .field:hover{border-color:var(--hd-blue);box-shadow:var(--raised)}
-  .field-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
-  .field-head .label{font-size:14px;font-weight:700;color:var(--hd-blue)}
+  .field:hover{border-color:rgba(30,71,89,.32)}
+  .field-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;min-height:32px}
+  .field-head .label{font-size:14px;font-weight:600;color:var(--hd-blue)}
   .field-head .spacer{flex:1}
-  .field-value{font-size:15px;background:var(--bg);border:1px solid var(--line-soft);border-radius:var(--radius-sm);padding:9px 12px;word-break:break-word;color:var(--fg-2)}
-  .field .empty{color:var(--muted);font-style:italic}
-  .meta-row{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:14px;flex-wrap:wrap}
-  .meta-row .k{color:var(--muted);min-width:44px;font-size:12px;font-weight:600;letter-spacing:.03em;text-transform:uppercase}
+  .field-value{font-size:15px;background:var(--bg);border:1px solid var(--line-soft);border-radius:var(--radius-sm);padding:8px 12px;word-break:break-word;color:var(--fg)}
+  .field .empty{color:var(--muted)}
+  .meta-row{display:flex;align-items:center;gap:12px;margin-bottom:8px;font-size:14px;flex-wrap:wrap}
+  .meta-row .k{color:var(--muted);min-width:40px;font-size:13px}
   .meta-row .v{font-weight:600;color:var(--hd-blue);min-width:0;overflow-wrap:anywhere}
   .meta-row .btn{margin-left:auto;flex:none}   /* copy button sits at the right of its row */
   .rt{border:1px solid var(--line-soft);border-radius:var(--radius-sm);padding:12px 16px;background:#fff;font-size:15px;max-height:45vh;overflow:auto}
   .rt > :first-child{margin-top:0}
   .rt > :last-child{margin-bottom:0}
-  .rt h3,.rt h4,.rt h5,.rt h6{color:var(--hd-blue);margin:14px 0 6px}
-  .rt p{margin:0 0 10px}
-  .rt ul{margin:0 0 10px;padding-left:22px}
+  .rt h3,.rt h4,.rt h5,.rt h6{color:var(--hd-blue);font-weight:600;margin:16px 0 8px}
+  .rt p{margin:0 0 12px}
+  .rt ul{margin:0 0 12px;padding-left:24px}
   .rt table{border-collapse:collapse;font-size:13px}
   .rt td,.rt th{border:1px solid var(--line);padding:4px 8px;vertical-align:top}
-  .rt th{font-weight:700;background:var(--hd-blue);color:#fff}
-  .rt .place{border:1px dashed var(--hd-orange);background:var(--tint-orange);border-radius:var(--radius-sm);padding:8px 12px;margin:0 0 10px;font-size:13.5px;color:var(--hd-orange-text)}
-  .rt .place strong{font-weight:700}
-  .field .btnrow{margin-top:10px}
-  #fieldCount.pop{animation:pop .35s var(--ease)}
+  .rt th{font-weight:600;background:var(--hd-blue);color:#fff}
+  .rt .place{border:1px dashed var(--hd-orange);background:var(--tint-orange);border-radius:var(--radius-sm);padding:8px 12px;margin:0 0 12px;font-size:14px;color:var(--hd-orange-text)}
+  .rt .place strong{font-weight:600}
+  .field .btnrow{margin-top:12px}
 
   /* ---- Redirect report, maintenance and help ---------------------- */
-  details.redirects{margin:0 0 14px;font-size:14px}
+  details.redirects{margin:0 0 16px;font-size:14px}
   details.redirects summary,details.maintain > summary{
     cursor:pointer;font-weight:600;color:var(--hd-blue);list-style:none;display:flex;align-items:center;gap:8px;
   }
   details.redirects summary::-webkit-details-marker,details.maintain > summary::-webkit-details-marker{display:none}
   details.redirects summary::before,details.maintain > summary::before{
-    content:"";flex:none;width:7px;height:7px;border-right:2px solid var(--hd-blue);border-bottom:2px solid var(--hd-blue);
-    transform:rotate(-45deg);transition:transform var(--base) var(--ease);margin:0 4px 0 2px;
+    content:"";flex:none;width:8px;height:8px;border-right:2px solid var(--hd-blue);border-bottom:2px solid var(--hd-blue);
+    transform:rotate(-45deg);transition:transform var(--base) var(--ease);margin:0 4px;
   }
   details[open].redirects > summary::before,details.maintain[open] > summary::before{transform:rotate(45deg)}
-  details[open].redirects > ul{animation:rise .3s var(--ease) both}
+  details.redirects summary .hint{font-weight:400;color:var(--muted)}
   details.maintain{margin-top:20px;background:#fff}
-  details.maintain > summary{font-size:15px;font-weight:700;padding:14px 18px}
-  details.maintain > summary:focus-visible{outline-offset:-3px}
-  details.maintain[open] > summary{border-bottom:1px solid var(--line);background:var(--bg)}
-  details.maintain[open] > .body{animation:rise .3s var(--ease) both}
+  details.maintain > summary{font-size:15px;padding:16px 20px}
+  details.maintain > summary:focus-visible{outline-offset:-4px}
+  details.maintain[open] > summary{border-bottom:1px solid var(--line)}
   details.maintain .row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0}
   details.maintain input[type=file]{font:inherit;font-size:14px}
-  ol.steps{font-size:14px;color:var(--muted);margin:0 0 4px;padding-left:22px}
+  ol.steps{font-size:14px;color:var(--fg-2);margin:0 0 4px;padding-left:24px}
   ol.steps li{margin-bottom:4px}
 
   /* ---- Footer ------------------------------------------------------- */
@@ -315,8 +302,9 @@
 
   @media (max-width:600px){
     .app-inner,.wrap,footer.app{padding-left:16px;padding-right:16px}
-    header.app h1{font-size:26px}
-    .tool-mark{width:46px;height:46px;font-size:24px}
+    header.app h1{font-size:24px}
+    .tool-mark{width:40px;height:40px}
+    .tool-badge{margin-left:0;width:100%}
   }
 
   /* People who ask for less motion get none: everything settles to its final state. */
@@ -329,14 +317,14 @@
 <header class="app">
   <div class="app-inner">
     <div class="title-row">
-      <span class="tool-mark" role="img" aria-label="Transmutate">👾</span>
+      <img class="tool-mark" src="./icons/icon-192.png" width="48" height="48" alt="">
       <div>
         <h1>Transmutate</h1>
         <p class="tagline">Word to HTML converter</p>
       </div>
       <span class="tool-badge">Internal content tool</span>
     </div>
-    <p class="lede">Paste cleaned Word content (after you've actioned the writer's comments). The tool builds the page template, swaps in the approved call-to-action snippets, points links at their current URLs using the redirect list, and splits the page into sections ready to paste into Optimizely. It handles both older Word documents and documents prepared with the maintenance-document-preparation skill.</p>
+    <p class="lede">Paste a reviewed Word document once the writer's comments are actioned. Transmutate swaps in the approved call-to-action snippets, points links at their current URLs from the redirect list, and splits the page into fields ready to paste into Optimizely. It reads both older Word documents and documents prepared with the maintenance-document-preparation skill.</p>
   </div>
 </header>
 
@@ -351,12 +339,12 @@
         <option value="pbb">Pregnancy, Birth &amp; Baby (pregnancybirthbaby.org.au)</option>
       </select>
     </div>
-    <div class="grp"><input type="checkbox" id="optRelative" checked><label for="optRelative">Make links to this site relative (recommended — fixes 301s)</label></div>
+    <div class="grp"><input type="checkbox" id="optRelative" checked><label for="optRelative">Make links to this site relative (recommended, avoids 301s)</label></div>
     <div class="grp"><input type="checkbox" id="optRedirects" checked><label for="optRedirects">Update old URLs from the redirect list</label></div>
-    <div class="grp"><input type="checkbox" id="optNav" checked><label for="optNav">Generate “On this page” nav</label></div>
+    <div class="grp"><input type="checkbox" id="optNav" checked><label for="optNav">Add “On this page” nav</label></div>
     <div class="grp"><input type="checkbox" id="optKeyFacts" checked><label for="optKeyFacts">Build “Key facts” box</label></div>
-    <div class="grp"><input type="checkbox" id="optImages" checked><label for="optImages">Convert [IMAGE] placeholders to figure</label></div>
-    <div class="grp"><input type="checkbox" id="optQuotes" checked><label for="optQuotes">Straighten smart quotes (’ ” → ' ")</label></div>
+    <div class="grp"><input type="checkbox" id="optImages" checked><label for="optImages">Turn [IMAGE] placeholders into figures</label></div>
+    <div class="grp"><input type="checkbox" id="optQuotes" checked><label for="optQuotes">Straighten smart quotes</label></div>
     <div class="grp"><label for="optDocType">Document type</label>
       <select id="optDocType">
         <option value="auto" selected>Auto-detect</option>
@@ -372,16 +360,15 @@
       <div class="tabs" role="tablist">
         <button role="tab" id="tab-word" aria-selected="true" aria-controls="pane-word">Paste from Word</button>
         <button role="tab" id="tab-html" aria-selected="false" aria-controls="pane-html">Paste HTML / text</button>
-        <div class="spacer" style="flex:1"></div>
-      </div>
+              </div>
       <div class="body">
         <div class="tabpane active" id="pane-word" role="tabpanel" aria-labelledby="tab-word">
-          <p class="note">Copy in Word (Ctrl/Cmd+C) → click below → paste (Ctrl/Cmd+V). Word’s styles are read directly, so headings, bullets and links are detected automatically. Docs from the maintenance-document-preparation skill are recognised by their <code>[Meta title]</code> line — their meta title, description and sources go to the Page fields tab.</p>
-          <div id="wordEditor" class="editor" contenteditable="true" spellcheck="false" data-ph="Paste your Word content here…"></div>
+          <p class="note">Copy in Word (Ctrl/Cmd+C), click the box below and paste (Ctrl/Cmd+V). Headings, bullets and links are picked up from Word’s styles. Docs from the maintenance-document-preparation skill are recognised by their <code>[Meta title]</code> line — their meta title, description and sources go to the Page fields tab.</p>
+          <div id="wordEditor" class="editor" contenteditable="true" spellcheck="false" data-ph="Paste Word content"></div>
         </div>
         <div class="tabpane" id="pane-html" role="tabpanel" aria-labelledby="tab-html">
-          <p class="note">Paste raw HTML here instead — e.g. output from another converter, or an existing page you want to re-process.</p>
-          <textarea id="htmlInput" class="code" spellcheck="false" placeholder="<p>Paste HTML here…</p>"></textarea>
+          <p class="note">Paste raw HTML instead, such as output from another converter or an existing page to re-process.</p>
+          <textarea id="htmlInput" class="code" spellcheck="false" placeholder="<p>Paste HTML</p>"></textarea>
         </div>
         <div class="btnrow">
           <button class="btn primary" id="btnConvert">Convert to HTML</button>
@@ -395,7 +382,7 @@
     <!-- OUTPUT -->
     <section class="panel" aria-label="Output">
       <div class="tabs" role="tablist">
-        <button role="tab" id="tab-fields" aria-selected="true" aria-controls="pane-fields">Page fields <span id="fieldCount" class="badge info" style="display:none"></span></button>
+        <button role="tab" id="tab-fields" aria-selected="true" aria-controls="pane-fields">Page fields <span id="fieldCount" class="count" style="display:none"></span></button>
         <button role="tab" id="tab-prev" aria-selected="false" aria-controls="pane-prev">Structure preview</button>
         <button role="tab" id="tab-out" aria-selected="false" aria-controls="pane-out">HTML output</button>
       </div>
@@ -416,7 +403,7 @@
 
         <!-- Full HTML, only on request -->
         <div class="tabpane" id="pane-out" role="tabpanel" aria-labelledby="tab-out">
-          <p class="note">The whole page as one HTML fragment (with the Key facts box and “On this page” nav). Only needed if you want the full page code.</p>
+          <p class="note">The whole page as one HTML fragment, with the Key facts box and “On this page” nav. Only needed if you want the full page code.</p>
           <div class="btnrow" style="margin-top:0;margin-bottom:12px">
             <button class="btn primary" id="btnFullHtml" disabled>Generate full HTML</button>
             <button class="btn ghost" id="btnCopy" disabled>Copy HTML</button>
@@ -1658,7 +1645,7 @@ $('#htmlInput').addEventListener('input', updateInputStat);
 function updateInputStat(){
   const wordActive = $('#tab-word').getAttribute('aria-selected') === 'true';
   const len = wordActive ? (lastWordPaste || wordEditor.innerText).length : $('#htmlInput').value.length;
-  $('#inputStat').textContent = len ? (len.toLocaleString() + ' chars in') : '';
+  $('#inputStat').textContent = len ? (len.toLocaleString() + ' characters') : '';
 }
 
 function getInput(){
@@ -1706,7 +1693,7 @@ async function copyRich(html, label){
     })]);
     toast(label + ' copied');
   } catch (err) {
-    toast('Copy failed — use “Copy HTML” and paste into the source view');
+    toast('Copy failed. Use “Copy HTML” and paste into the source view');
   }
 }
 
@@ -1714,7 +1701,7 @@ async function copyRich(html, label){
 async function copyPlain(text, label){
   if (copyViaEvent({'text/plain': text})){ toast(label + ' copied'); return; }
   try { await navigator.clipboard.writeText(text); toast(label + ' copied'); }
-  catch (err) { toast('Copy failed — select the text and copy it by hand'); }
+  catch (err) { toast('Copy failed. Select the text and copy it by hand'); }
 }
 
 /* ---------- Page fields (primary output) ---------- */
@@ -1743,7 +1730,7 @@ function renderFields(res){
     let badge = '';
     if (m.max && val){
       const n = val.length;
-      badge = `<span class="badge ${n > m.max ? 'warn' : 'ok'}">${n} characters${n > m.max ? ' — over ' + m.max : ''}</span>`;
+      badge = `<span class="badge ${n > m.max ? 'warn' : 'ok'}">${n} characters${n > m.max ? ', over ' + m.max : ''}</span>`;
     }
     out += `<div class="field" style="--i:${Math.min(cardNo++, 12)}"><div class="field-head"><span class="label">${m.label}</span>${badge}<span class="spacer"></span>${addCopy(val, 'text', m.label)}</div>`
          + (val ? `<div class="field-value">${esc(val)}</div>` : '<div class="field-value empty">Not found in the pasted content.</div>')
@@ -1754,7 +1741,7 @@ function renderFields(res){
   res.sections.forEach(sec => {
     const view = sec.items.map(it => it.html
       ? it.html
-      : `<div class="place"><strong>▸ Add ${esc(it.note)} here</strong>${it.detail ? ' — ' + esc(it.detail) : ''}</div>`
+      : `<div class="place"><strong>Add ${esc(it.note)} here</strong>${it.detail ? '. ' + esc(it.detail) : ''}</div>`
     ).join('\n');
 
     let head = `<span class="badge info">${SECTION_TAGS[sec.kind] || 'Section'}</span>`;
@@ -1775,7 +1762,6 @@ function renderFields(res){
   const fc = $('#fieldCount');
   fc.style.display = res.sections.length ? '' : 'none';
   fc.textContent = res.sections.length;
-  fc.classList.remove('pop'); void fc.offsetWidth; fc.classList.add('pop');
 }
 
 $('#fieldsBox').addEventListener('click', e => {
@@ -1785,7 +1771,11 @@ $('#fieldsBox').addEventListener('click', e => {
   if (!btn) return;
   const item = copyStore[+btn.dataset.copy];
   if (!item || !item.value) return;
-  btn.classList.remove('pulse'); void btn.offsetWidth; btn.classList.add('pulse');   // brief "copied" cue
+  // brief "Copied" cue on the button itself, then back to its label
+  clearTimeout(btn._t);
+  if (!btn.dataset.label) btn.dataset.label = btn.textContent;
+  btn.textContent = 'Copied'; btn.classList.add('copied');
+  btn._t = setTimeout(() => { btn.textContent = btn.dataset.label; btn.classList.remove('copied'); }, 1200);
   if (item.kind === 'rich') copyRich(item.value, item.label);
   else copyPlain(item.value, item.label);
 });
@@ -1799,10 +1789,10 @@ function renderOutline(outline){
     if (o.type === 'heading'){ level = o.level; indent = o.level - 1; tag = 'H' + o.level; cls = 'h' + o.level; }
     else {
       indent = level;
-      tag = o.type === 'keyfacts' ? 'KEY FACTS' : o.type === 'emergency' ? 'EMERGENCY' : o.type === 'image' ? 'IMAGE' : 'CTA';
+      tag = o.type === 'keyfacts' ? 'Key facts' : o.type === 'emergency' ? 'Emergency' : o.type === 'image' ? 'Image' : 'CTA';
     }
     const tagCls = o.type === 'keyfacts' ? 'kf' : o.type === 'emergency' ? 'em' : o.type === 'image' ? 'img' : o.type === 'cta' ? 'cta' : '';
-    return `<li class="${cls}" style="padding-left:${indent * 18}px">`
+    return `<li class="${cls}" style="padding-left:${indent * 16}px">`
          + `<span class="tag ${tagCls}">${tag}</span>`
          + `<span class="text">${esc(o.text)}</span>`
          + (o.id ? ` <span class="id">#${esc(o.id)}</span>` : '')
@@ -1830,9 +1820,9 @@ function renderRedirectReport(changes){
   const box = $('#redirectReport');
   if (!changes || !changes.length){ box.innerHTML = ''; return; }
   box.innerHTML = '<details class="redirects"><summary><span class="badge ok">' + changes.length
-    + ' link' + (changes.length > 1 ? 's' : '') + ' updated</span> from the redirect list — show</summary>'
+    + ' link' + (changes.length > 1 ? 's' : '') + ' updated</span> from the redirect list <span class="hint">Show</span></summary>'
     + '<ul class="report" style="margin-top:8px">'
-    + changes.map(c => '<li><code>' + esc(c.from) + '</code><br>→ <code>' + esc(c.to) + '</code></li>').join('')
+    + changes.map(c => '<li><code>' + esc(c.from) + '</code><br>to <code>' + esc(c.to) + '</code></li>').join('')
     + '</ul></details>';
 }
 
@@ -1853,7 +1843,7 @@ function safeConvert(input, o){
         return res;
       } catch (err2){ console.error(err2); err = err2; }
     }
-    $('#fieldsBox').innerHTML = '<p class="note"><span class="badge err">error</span> Conversion failed: ' + esc(err.message)
+    $('#fieldsBox').innerHTML = '<p class="note"><span class="badge err">Error</span> Conversion failed: ' + esc(err.message)
       + '. Nothing was changed. Try “Paste HTML / text”, or set Document type to the other option.</p>';
     $('#tab-fields').click();
     toast('Conversion failed');
@@ -1866,7 +1856,7 @@ function safePanel(name, fn, box){
   try { fn(); }
   catch (err){
     console.error(err);
-    if (box) box.innerHTML = '<p class="note"><span class="badge err">error</span> ' + esc(name) + ' could not be built: ' + esc(err.message) + '</p>';
+    if (box) box.innerHTML = '<p class="note"><span class="badge err">Error</span> ' + esc(name) + ' could not be built: ' + esc(err.message) + '</p>';
   }
 }
 
@@ -1888,7 +1878,7 @@ function runConvert(){
   // warnings
   $('#warnings').innerHTML = res.warnings.length
     ? '<ul class="report" style="margin:8px 0 12px">' + res.warnings.map(([lvl,msg]) =>
-        `<li><span class="badge ${lvl==='warn'?'warn':'info'}">${lvl}</span> ${esc(msg)}</li>`).join('') + '</ul>'
+        `<li><span class="badge ${lvl==='warn'?'warn':'info'}">${lvl==='warn'?'Check':'Note'}</span> ${esc(msg)}</li>`).join('') + '</ul>'
     : '';
 
   // links that were pointed at a new URL
@@ -1998,7 +1988,7 @@ $('#rdBuild').addEventListener('click', () => {
       $('#rdDownload').disabled = false;
       toast('Redirect list rebuilt');
     } catch (err){
-      $('#rdNotes').innerHTML = '<ul class="report"><li><span class="badge err">error</span> '
+      $('#rdNotes').innerHTML = '<ul class="report"><li><span class="badge err">Error</span> '
         + esc(err.message) + '</li></ul>';
       $('#rdStat').textContent = '';
     }
