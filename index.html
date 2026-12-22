@@ -16,9 +16,10 @@
   /* =====================================================================
      Healthdirect Australia design tokens
      Source: Corporate Brand Guidelines (Dec 2023).
-     Dark blue leads, Green is the one accent (primary action, selection,
-     focus), Orange/Yellow are used sparingly, Red is for genuine alerts
-     only. Green, Orange and Yellow are fills only on white — their
+     Dark blue (#1e4759) is the main colour: primary actions, selected
+     toggles and tabs, focus, links. Green marks success only (done,
+     copied, character counts within limits). Orange/Yellow are used
+     sparingly, Red is for genuine alerts only. Green, Orange and Yellow are fills only on white — their
      text-safe versions (--hd-green-text, --hd-orange-text) are for text.
 
      Design pass (Dec 2026), following the "unslop" skill:
@@ -41,6 +42,11 @@
     --hd-red-text:#a23034;
     --hd-white:#ffffff;
 
+    /* Main colour, built from Dark blue */
+    --accent:#1e4759;           /* buttons, selection, focus (10:1 with white) */
+    --accent-hover:#143240;     /* deeper navy for hover */
+    --accent-tint:rgba(30,71,89,.08);
+
     /* Neutral ramp, tinted very slightly toward Dark blue */
     --fg:#58585a;               /* 80% black — body copy (brand) */
     --fg-2:#41484c;             /* darker body, for code and dense text */
@@ -61,7 +67,7 @@
     --radius-lg:12px;           /* panels */
     --radius:8px;               /* cards, buttons, inputs */
     --radius-sm:4px;            /* tags, inner boxes */
-    --ring:0 0 0 3px rgba(0,159,150,.35);
+    --ring:0 0 0 3px rgba(30,71,89,.30);
     --raised:0 8px 24px rgba(30,71,89,.08);
     --ease:cubic-bezier(.22,1,.36,1);
     --fast:150ms;
@@ -81,10 +87,10 @@
     -webkit-font-smoothing:antialiased;
   }
   h1,h2,h3{color:var(--hd-blue);line-height:1.25;font-weight:600}
-  a{color:var(--hd-green-text);text-underline-offset:2px}
-  a:hover{color:var(--hd-blue)}
+  a{color:var(--accent);text-underline-offset:2px}
+  a:hover{color:var(--accent-hover);text-decoration-thickness:2px}
   code{font-family:var(--mono);font-size:.9em;background:var(--surface-tonal);padding:0 4px;border-radius:var(--radius-sm);color:var(--hd-blue)}
-  :focus-visible{outline:2px solid var(--hd-green-text);outline-offset:2px}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
   /* ---- Motion --------------------------------------------------------
      One entrance for the main content, nothing that loops. Switched off
@@ -125,12 +131,14 @@
   }
   .seg input:first-child + label{border-left:0}
   .seg label:hover{background:var(--surface-tonal)}
-  .seg input:checked + label{background:var(--hd-green-text);color:#fff;font-weight:600}
-  .seg input:focus-visible + label{box-shadow:inset 0 0 0 3px rgba(0,159,150,.5)}
+  .seg input:checked + label{background:var(--accent);color:#fff;font-weight:600}
+  .seg input:checked + label:hover{background:var(--accent-hover)}
+  /* blue ring on white options, white ring on the selected (blue) one */
+  .seg input:focus-visible + label{box-shadow:inset 0 0 0 2px var(--accent),inset 0 0 0 4px #fff}
   .chk{display:flex;align-items:flex-start;gap:8px;margin-bottom:8px}
   .chk:last-child{margin-bottom:0}
   .chk label{font-size:14px;line-height:1.45;cursor:pointer;color:var(--fg)}
-  input[type=checkbox]{width:16px;height:16px;flex:none;margin:2px 0 0;accent-color:var(--hd-green-text);cursor:pointer}
+  input[type=checkbox]{width:16px;height:16px;flex:none;margin:2px 0 0;accent-color:var(--accent);cursor:pointer}
 
   /* ---- Panels ------------------------------------------------------- */
   .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);overflow:hidden}
@@ -145,7 +153,7 @@
   }
   .tabs button::after{
     content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:2px;
-    background:var(--hd-green-text);opacity:0;transition:opacity var(--fast) var(--ease);
+    background:var(--accent);opacity:0;transition:opacity var(--fast) var(--ease);
   }
   .tabs button:hover{color:var(--hd-blue)}
   .tabs button[aria-selected="true"]{color:var(--hd-blue);font-weight:600}
@@ -163,7 +171,7 @@
   }
   .editor:hover{border-color:var(--hd-blue);background:var(--bg)}
   .editor:empty:before{content:attr(data-ph);color:var(--muted)}
-  .editor:focus{outline:none;border-style:solid;border-color:var(--hd-green-text);box-shadow:var(--ring);background:var(--surface)}
+  .editor:focus{outline:none;border-style:solid;border-color:var(--accent);box-shadow:var(--ring);background:var(--surface)}
   .editor h1,.editor h2,.editor h3{color:var(--hd-blue)}
   textarea.code{
     display:block;width:100%;min-height:300px;max-height:55vh;
@@ -172,7 +180,7 @@
     color:var(--fg-2);background:var(--bg);
     transition:border-color var(--fast) var(--ease),box-shadow var(--fast) var(--ease);
   }
-  textarea.code:focus{outline:none;border-color:var(--hd-green-text);box-shadow:var(--ring);background:var(--surface)}
+  textarea.code:focus{outline:none;border-color:var(--accent);box-shadow:var(--ring);background:var(--surface)}
   pre.out{
     margin:0;white-space:pre;overflow-wrap:normal;word-break:normal;
     font-family:var(--mono);font-size:13px;line-height:1.6;
@@ -181,7 +189,7 @@
   }
 
   /* ---- Buttons ------------------------------------------------------ */
-  /* Primary = the green accent. The text-safe green is used so white text passes AA.
+  /* Primary = Dark blue with white text (10:1, passes AA).
      Secondary = white with a visible border. Hover changes colour only; press nudges down. */
   .btn{
     appearance:none;cursor:pointer;font:inherit;font-size:14px;font-weight:600;line-height:1;
@@ -190,10 +198,10 @@
     transition:background-color var(--fast) var(--ease),color var(--fast) var(--ease),border-color var(--fast) var(--ease),
                transform var(--fast) var(--ease);
   }
-  .btn.primary{background:var(--hd-green-text);color:#fff}
-  .btn.primary:hover:not(:disabled){background:var(--hd-green-hover)}
+  .btn.primary{background:var(--accent);color:#fff}
+  .btn.primary:hover:not(:disabled){background:var(--accent-hover)}
   .btn.ghost{background:#fff;color:var(--hd-blue);border-color:var(--line-input)}
-  .btn.ghost:hover:not(:disabled){background:var(--surface-tonal);border-color:var(--hd-blue)}
+  .btn.ghost:hover:not(:disabled){background:var(--accent-tint);border-color:var(--accent)}
   .btn:active:not(:disabled){transform:scale(.98)}
   .btn.small{padding:0 12px;height:32px;font-size:13px}
   .btn:focus-visible{box-shadow:var(--ring)}
@@ -319,8 +327,8 @@
     display:flex;align-items:center;gap:12px;
   }
   .float-progress[hidden]{display:none}
-  .float-progress .track{flex:1;height:8px;border-radius:4px;background:var(--tint-green);overflow:hidden}
-  .float-progress .fill{height:100%;width:0;border-radius:4px;background:var(--hd-green);transition:width var(--base) var(--ease)}
+  .float-progress .track{flex:1;height:8px;border-radius:4px;background:var(--tint-blue);overflow:hidden}
+  .float-progress .fill{height:100%;width:0;border-radius:4px;background:var(--accent);transition:width var(--base) var(--ease)}
   .float-progress.complete .fill{background:var(--hd-green-text)}
   .float-progress .count{flex:none;font-size:13px;font-weight:600;color:var(--hd-blue);font-variant-numeric:tabular-nums}
   body.has-progress{padding-bottom:72px}
