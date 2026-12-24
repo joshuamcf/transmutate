@@ -398,6 +398,7 @@
   .selftest caption{text-align:left;font-weight:600;color:var(--hd-blue);padding:8px 0}
   .selftest th,.selftest td{border:1px solid var(--line);padding:4px 8px;vertical-align:top;text-align:left}
   .selftest th{font-weight:600;background:var(--surface-tonal);color:var(--hd-blue)}
+  .selftest .st-sub{margin:32px 0 8px;font-size:15px;color:var(--hd-blue)}
   .selftest td pre{margin:0;white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size:12px}
 
   /* People who ask for less motion get none: everything settles to its final state. */
@@ -567,6 +568,22 @@
         <span class="stat" id="stStat" role="status" aria-live="polite"></span>
       </div>
       <div id="stOut"></div>
+
+      <h3 class="st-sub" id="pcTitle">Paste check: a real Word paste compared with the same file dropped in</h3>
+      <p class="note">This is the only true test of the old route. Open a Word file in Word, select all and copy, then paste it in the box below.
+        Choose the same .docx file, then select <strong>Compare</strong>. Both go through the converter with the same settings.
+        A file with no comments and no tracked changes (for example one prepped with the skill) should give the same result.</p>
+      <div id="pcPaste" class="editor" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-labelledby="pcTitle" data-ph="Paste from Word here" style="min-height:120px"></div>
+      <div class="row" style="margin-top:12px">
+        <label class="set-label" for="pcFile">The same Word file (.docx)</label>
+        <input type="file" id="pcFile" accept=".docx">
+      </div>
+      <div class="btnrow">
+        <button class="btn primary" id="pcRun">Compare</button>
+        <button class="btn ghost" id="pcCopy" disabled>Copy differences</button>
+        <span class="stat" id="pcStat" role="status" aria-live="polite"></span>
+      </div>
+      <div id="pcOut"></div>
     </div>
   </section>
 
@@ -2221,10 +2238,11 @@ function resetHtmlTab(enabled){
 }
 
 function runConvert(){
-  // Word file upload: conversion from the file is not built yet (Stage 2).
-  // Until then, the Upload tab only inspects the file. See docxConvertNotReady().
-  if ($('#tab-docx').getAttribute('aria-selected') === 'true'){ docxConvertNotReady(); return; }
-  const input = getInput();
+  // Word file upload: the file was already turned into Word-style clipboard
+  // HTML (see docxToClipboardHtml), so it goes through convert() like a paste.
+  const fromDocx = $('#tab-docx').getAttribute('aria-selected') === 'true';
+  if (fromDocx && !lastDocxHtml){ toast('Choose a Word file first'); return; }
+  const input = fromDocx ? lastDocxHtml : getInput();
   if (!input.trim()){ toast('Paste some content first'); return; }
   const res = safeConvert(input, opts());
   if (!res) return;
@@ -7506,14 +7524,18 @@ function splitRedirectUrl(url){
      3. NUMBERING       DocxNumbering           heading labels drawn by Word
      4. DOCUMENT FACTS  docxInspect(parts, name) H1, meta, sources, comments,
                                                 tracked changes, site
-     5. INSPECT VIEW    renderDocxInspect()     what the person sees
-     6. SELF TEST       shown at #selftest      compares with tests/expected
+     5. ADAPTER         docxToClipboardHtml()   builds HTML shaped like Word's
+                                                clipboard, for the same convert()
+                                                the paste box uses
+     6. INSPECT VIEW    renderDocxInspect()     what the person sees
+     7. SELF TEST       shown at #selftest      compares with tests/expected
 
    The rules are ported from the prep script (reference/prep_doc_v2.py).
    Function names in brackets, such as (find_h1), point to the matching
    function in that script, so the two can be compared side by side.
 
-   Stage 1 only reads and reports. Conversion comes in later stages.
+   Stage 2: the file is converted as it is. The clean-up rules (tracked
+   changes, heading labels, top tables, comments, sources) come in Stages 3 to 5.
 
    The functions in sections 1 to 4 take data and return data. They never
    touch the page, so the self test can run them on many files in a row
@@ -8146,18 +8168,374 @@ function docxInspect(parts, fileName){
   };
 }
 
-/* Read a File (from the picker or a drop) and inspect it. */
-async function docxInspectFile(file){
+/* Read a File (from the picker or a drop): inspect it, and build the
+   clipboard-style HTML for convert(). Returns { info, html, notes }. */
+async function docxLoadFile(file){
   if (!docxCanUnzip()) throw new DocxError('This browser cannot unzip Word files. Use a current version of Chrome or Edge.');
   const bytes = new Uint8Array(await file.arrayBuffer());
   const parts = await docxParseParts(bytes);
-  return docxInspect(parts, file.name);
+  const info = docxInspect(parts, file.name);
+  const built = docxToClipboardHtml(parts);
+  return { info, html: built.html, notes: built.notes, parts };
+}
+
+
+/* ===== DOCX: ADAPTER (Word file -> Word-style clipboard HTML) =====
+   convert() reads the HTML that Word puts on the clipboard when you copy.
+   Rather than change convert(), this section builds HTML of the same shape
+   from the .docx, and hands it to the same convert() the paste box uses.
+   So Page fields, the structure preview, HTML output, redirects and the
+   site toggle all work exactly as they do for a paste.
+
+   What Word puts on the clipboard, and what is copied here:
+   - A paragraph is <p class="StyleName">. Built-in styles get "Mso" in
+     front ("Normal" -> MsoNormal, "List Paragraph" -> MsoListParagraph).
+     Custom styles keep their name without spaces ("HLD H2" -> HLDH2).
+   - Built-in "heading 1" to "heading 6" become <h1> to <h6>.
+   - A paragraph with list numbering gets style="mso-list:l1 level1 lfo1"
+     and starts with <span style="mso-list:Ignore">…</span>, which holds
+     the bullet or number Word draws. convert() uses these two signs.
+   - Bold, italic, underline, superscript and subscript become <b>, <i>,
+     <u>, <sup>, <sub>.
+   - Links: w:hyperlink elements and HYPERLINK fields become <a href>.
+     A field can start in one paragraph and end in a later one, so the
+     field state is kept across paragraphs, and the <a> is closed at the
+     end of each paragraph and opened again in the next one.
+   - Tables become <table><tr><td> with colspan and rowspan. Rows marked
+     "Repeat as header row" go in a <thead>.
+   - Left out, as convert() would drop them anyway: comments, bookmarks,
+     images, footnote numbers, headers and footers.
+
+   Tracked changes: until Stage 3 accepts them properly, the adapter shows
+   the document as Word's "No markup" view would: inserted text is shown
+   and deleted text is not. Deleted paragraph marks and rows are not yet
+   handled (Stage 3).                                                     */
+
+/* Built-in Word style names that become heading tags on the clipboard. */
+const DOCX_HEADING_STYLE_RE = /^heading\s*([1-6])$/i;
+
+/* Values of w:val that switch a formatting option OFF, as in <w:b w:val="0"/>. */
+const DOCX_OFF_VALUES = ['0', 'false', 'off', 'none'];
+
+/* Read styles.xml into: styleId -> { name, custom, type, basedOn, bold, italic }.
+   Also returns the id of the default paragraph style ("Normal"). */
+function docxReadStyles(stylesXml){
+  const styles = {};
+  let defaultPara = null;
+  if (!stylesXml) return { styles, defaultPara };
+  wKids(stylesXml.documentElement, 'style').forEach(st => {
+    const id = wAttr(st, 'styleId');
+    const rPr = wKid(st, 'rPr');
+    styles[id] = {
+      name: wAttr(wKid(st, 'name'), 'val') || id,
+      custom: wAttr(st, 'customStyle') === '1',
+      type: wAttr(st, 'type'),
+      basedOn: wAttr(wKid(st, 'basedOn'), 'val'),
+      bold: docxOnOff(wKid(rPr, 'b')),
+      italic: docxOnOff(wKid(rPr, 'i')),
+    };
+    if (wAttr(st, 'type') === 'paragraph' && wAttr(st, 'default') === '1') defaultPara = id;
+  });
+  return { styles, defaultPara };
+}
+
+/* <w:b/> means on; <w:b w:val="0"/> means off. Returns true, false or null (not set). */
+function docxOnOff(el){
+  if (!el) return null;
+  const v = wAttr(el, 'val');
+  return !(v && DOCX_OFF_VALUES.includes(v.toLowerCase()));
+}
+
+/* Is bold (or italic) on for a character style, following basedOn? */
+function docxCharStyleFlag(styleInfo, styleId, flag){
+  const seen = new Set();
+  while (styleId && !seen.has(styleId)){
+    seen.add(styleId);
+    const st = styleInfo.styles[styleId];
+    if (!st) return false;
+    if (st[flag] !== null) return st[flag];
+    styleId = st.basedOn;
+  }
+  return false;
+}
+
+/* The tag and class Word uses for a paragraph style on the clipboard. */
+function docxParaTagAndClass(styleInfo, styleId){
+  const id = styleId || styleInfo.defaultPara;
+  const st = styleInfo.styles[id];
+  if (!st) return { tag: 'p', cls: 'MsoNormal' };
+  const m = DOCX_HEADING_STYLE_RE.exec(st.name);
+  if (m && !st.custom) return { tag: 'h' + m[1], cls: '' };
+  const bare = st.name.replace(/[^A-Za-z0-9]/g, '');
+  return { tag: 'p', cls: st.custom ? bare : 'Mso' + bare };
+}
+
+/* Parse a HYPERLINK field instruction, for example
+     HYPERLINK "https://www.example.com/page"
+     HYPERLINK \l "_Toc123"            (a bookmark in this document)
+     HYPERLINK "https://…" \l "part"   (a page plus a place on it)
+   Returns the href, or '' if this is not a HYPERLINK field. */
+function docxFieldHref(instr){
+  const m = /^\s*HYPERLINK\b(.*)$/is.exec(instr || '');
+  if (!m) return '';
+  let rest = m[1];
+  let anchor = '';
+  const l = /\\l\s+"([^"]*)"/i.exec(rest);
+  if (l){ anchor = l[1]; rest = rest.replace(l[0], ' '); }
+  rest = rest.replace(/\\[a-z]\s+"[^"]*"/gi, ' ').replace(/\\[a-z]\b/gi, ' ');   // other switches, such as \o "tooltip" or \t "_blank"
+  const u = /"([^"]*)"|(\S+)/.exec(rest.trim());
+  const url = u ? (u[1] != null ? u[1] : u[2]).trim() : '';
+  return url + (anchor ? '#' + anchor : '');
+}
+
+/* Build Word-style clipboard HTML for the whole document body.
+   Returns { html, notes }. notes lists anything worth telling the person
+   (for example a numbered list, which convert() turns into bullets). */
+function docxToClipboardHtml(parts){
+  const body = wKid(parts.document.documentElement, 'body');
+  const styleInfo = docxReadStyles(parts.styles);
+  const numbering = new DocxNumbering(parts.styles, parts.numbering);
+  const rels = docxReadRels(parts.rels);
+  const notes = [];
+
+  // Field state, kept across paragraphs: a stack of open fields.
+  // Each is { instr, phase: 'instr' | 'result', href }.
+  const fields = [];
+  // Links from w:hyperlink elements being walked right now (innermost last).
+  const hyperlinks = [];
+  // List counters, so a numbered list's "1.", "2." come out as Word shows them.
+  const listCounters = {};
+  let numberedListSeen = false;
+
+  // The link that text written now should sit in ('' for none).
+  const currentHref = () => {
+    if (hyperlinks.length) return hyperlinks[hyperlinks.length - 1];
+    for (let i = fields.length - 1; i >= 0; i--){
+      if (fields[i].phase === 'result' && fields[i].href) return fields[i].href;
+    }
+    return '';
+  };
+  // Text inside a field's instruction is never shown.
+  const textIsShown = () => fields.every(f => f.phase === 'result');
+
+  /* One paragraph -> HTML. */
+  function paragraph(p){
+    const pPr = wKid(p, 'pPr');
+    const styleId = wAttr(wKid(pPr, 'pStyle'), 'val');
+    const { tag, cls } = docxParaTagAndClass(styleInfo, styleId);
+    let out = '';
+    let openHref = '';           // the <a> open in this paragraph right now
+
+    const write = html => {
+      const want = currentHref();
+      if (want !== openHref){
+        if (openHref) out += '</a>';
+        if (want) out += '<a href="' + escAttr(want) + '">';
+        openHref = want;
+      }
+      out += html;
+    };
+
+    // Numbering: the label Word draws in front of the paragraph.
+    let listStyle = '';
+    const num = docxListInfo(p, pPr);
+    if (num){
+      listStyle = 'mso-list:l' + num.numId + ' level' + (+num.ilvl + 1) + ' lfo' + num.numId;
+      if (num.fmt && num.fmt !== 'bullet' && num.fmt !== 'none' && !DOCX_MARKER_LABEL_RE.test(num.text)) numberedListSeen = true;
+      out += '<span style="mso-list:Ignore">' + esc(num.shown) + '<span style="font:7.0pt &quot;Times New Roman&quot;">&nbsp;&nbsp; </span></span>';
+    }
+
+    walkInline(p, write);
+    if (openHref) out += '</a>';
+    const attrs = (cls ? ' class="' + escAttr(cls) + '"' : '') + (listStyle ? ' style="' + listStyle + '"' : '');
+    return '<' + tag + attrs + '>' + (out || '&nbsp;') + '</' + tag + '>\n';
+  }
+
+  /* The list label for a paragraph, or null if it is not numbered. */
+  function docxListInfo(p, pPr){
+    const numPr = wKid(pPr, 'numPr');
+    const fromStyle = numbering.fromStyle(wAttr(wKid(pPr, 'pStyle'), 'val'));
+    const numId = wAttr(wKid(numPr, 'numId'), 'val') || fromStyle.numId;
+    const ilvl = wAttr(wKid(numPr, 'ilvl'), 'val') || fromStyle.ilvl || '0';
+    if (!numId || numId === '0' || !numbering.nums[numId]) return null;
+    const n = numbering.nums[numId];
+    const lvl = n.overrides[ilvl] || (numbering.abstract[n.abstractId] || {})[ilvl];
+    if (!lvl) return null;
+    // Count this item, and restart the levels below it.
+    const counters = listCounters[numId] = listCounters[numId] || [];
+    counters[+ilvl] = (counters[+ilvl] || 0) + 1;
+    counters.length = +ilvl + 1;
+    let shown = lvl.text.replace(/%(\d)/g, (all, d) => String(counters[+d - 1] || 1));
+    if (lvl.fmt === 'bullet') shown = '·';      // Word writes the bullet as "·" in the Symbol font
+    return { numId, ilvl, fmt: lvl.fmt, text: lvl.text, shown };
+  }
+
+  /* Walk the inline content of a paragraph (or of a hyperlink, insertion…). */
+  function walkInline(parent, write){
+    Array.from(parent.children).forEach(el => {
+      if (el.namespaceURI !== W_NS) return;              // drawings, maths and other non-text parts
+      switch (el.localName){
+        case 'r': run(el, write); break;
+        case 'hyperlink': {
+          const rid = el.getAttributeNS(R_NS, 'id');
+          const anchor = wAttr(el, 'anchor');
+          const href = (rid && rels[rid] ? rels[rid] : '') + (anchor ? '#' + anchor : '');
+          hyperlinks.push(href);
+          walkInline(el, write);
+          hyperlinks.pop();
+          break;
+        }
+        case 'fldSimple': {
+          const href = docxFieldHref(wAttr(el, 'instr'));
+          if (href) hyperlinks.push(href);
+          walkInline(el, write);
+          if (href) hyperlinks.pop();
+          break;
+        }
+        case 'ins': case 'moveTo': case 'smartTag': case 'customXml':
+          walkInline(el, write); break;              // shown: walk what is inside
+        case 'sdt':
+          walkInline(wKid(el, 'sdtContent') || el, write); break;
+        case 'del': case 'moveFrom':
+          break;                                     // deleted text: not shown
+        default:
+          break;                                     // pPr, bookmarks, comment markers, proofing marks
+      }
+    });
+  }
+
+  /* One run of text with the same formatting. */
+  function run(r, write){
+    const rPr = wKid(r, 'rPr');
+    const charStyle = wAttr(wKid(rPr, 'rStyle'), 'val');
+    const flag = (name, styleFlag) => {
+      const direct = docxOnOff(wKid(rPr, name));
+      return direct !== null ? direct : docxCharStyleFlag(styleInfo, charStyle, styleFlag);
+    };
+    const bold = flag('b', 'bold');
+    const italic = flag('i', 'italic');
+    const u = wKid(rPr, 'u');
+    const underline = !!u && !DOCX_OFF_VALUES.includes((wAttr(u, 'val') || 'single').toLowerCase());
+    const va = wAttr(wKid(rPr, 'vertAlign'), 'val');
+
+    let text = '';
+    const flush = () => {
+      if (!text) return;
+      let h = text;
+      if (va === 'superscript') h = '<sup>' + h + '</sup>';
+      if (va === 'subscript') h = '<sub>' + h + '</sub>';
+      if (underline) h = '<u>' + h + '</u>';
+      if (italic) h = '<i>' + h + '</i>';
+      if (bold) h = '<b>' + h + '</b>';
+      write(h);
+      text = '';
+    };
+
+    Array.from(r.children).forEach(el => {
+      if (el.namespaceURI !== W_NS) return;
+      switch (el.localName){
+        case 't':
+          if (textIsShown()) text += esc(el.textContent);
+          break;
+        case 'tab': case 'ptab':
+          if (textIsShown()) text += ' ';
+          break;
+        case 'br': case 'cr':
+          if (textIsShown()){ flush(); write('<br>'); }
+          break;
+        case 'noBreakHyphen':
+          if (textIsShown()) text += '\u2011';
+          break;
+        case 'fldChar': {
+          flush();                                    // the link may change here
+          const type = wAttr(el, 'fldCharType');
+          if (type === 'begin') fields.push({ instr: '', phase: 'instr', href: '' });
+          else if (type === 'separate' && fields.length){
+            const f = fields[fields.length - 1];
+            f.phase = 'result';
+            f.href = docxFieldHref(f.instr);
+          }
+          else if (type === 'end') fields.pop();
+          break;
+        }
+        case 'instrText':
+          if (fields.length) fields[fields.length - 1].instr += el.textContent;
+          break;
+        default:
+          break;                                      // rPr, delText, drawings, comment and footnote marks
+      }
+    });
+    flush();
+  }
+
+  /* One table -> HTML, with colspan and rowspan worked out from the grid. */
+  function table(tbl){
+    const rows = wKids(tbl, 'tr');
+    // First pass: where each cell starts in the grid, and how it merges.
+    const grid = rows.map(tr => {
+      let col = +(wAttr(wKid(wKid(tr, 'trPr'), 'gridBefore'), 'val') || 0);
+      return wKids(tr, 'tc').map(tc => {
+        const tcPr = wKid(tc, 'tcPr');
+        const span = +(wAttr(wKid(tcPr, 'gridSpan'), 'val') || 1);
+        const vm = wKid(tcPr, 'vMerge');
+        const merge = vm ? (wAttr(vm, 'val') === 'restart' ? 'restart' : 'continue') : '';
+        const cell = { tc, col, span, merge };
+        col += span;
+        return cell;
+      });
+    });
+    let head = '', bodyRows = '';
+    rows.forEach((tr, ri) => {
+      let rowHtml = '<tr>';
+      grid[ri].forEach(cell => {
+        if (cell.merge === 'continue') return;       // covered by the cell above
+        let rowspan = 1;
+        if (cell.merge === 'restart'){
+          for (let k = ri + 1; k < rows.length; k++){
+            const below = grid[k].find(c => c.col === cell.col);
+            if (!below || below.merge !== 'continue') break;
+            rowspan++;
+          }
+        }
+        rowHtml += '<td' + (cell.span > 1 ? ' colspan="' + cell.span + '"' : '') + (rowspan > 1 ? ' rowspan="' + rowspan + '"' : '') + '>'
+          + blocks(cell.tc) + '</td>';
+      });
+      rowHtml += '</tr>\n';
+      const isHeader = docxOnOff(wKid(wKid(tr, 'trPr'), 'tblHeader')) === true;
+      if (isHeader && !bodyRows) head += rowHtml; else bodyRows += rowHtml;
+    });
+    return '<table class="MsoTableGrid" border="1" cellspacing="0" cellpadding="0">\n'
+      + (head ? '<thead>\n' + head + '</thead>\n' : '') + '<tbody>\n' + bodyRows + '</tbody>\n</table>\n';
+  }
+
+  /* Block content: the body, a table cell, or a content control. */
+  function blocks(parent){
+    let html = '';
+    Array.from(parent.children).forEach(el => {
+      if (el.namespaceURI !== W_NS) return;
+      switch (el.localName){
+        case 'p': html += paragraph(el); break;
+        case 'tbl': html += table(el); break;
+        case 'sdt': html += blocks(wKid(el, 'sdtContent') || el); break;
+        case 'customXml': case 'ins': case 'moveTo': html += blocks(el); break;
+        default: break;                              // sectPr, bookmarks, tcPr and the like
+      }
+    });
+    return html;
+  }
+
+  const inner = blocks(body);
+  if (numberedListSeen) notes.push('This document has a numbered list. The converter turns numbered lists into bullets, as it does for a paste.');
+  if (fields.length) notes.push('A Word field (such as a link) was not closed properly. Check the links near the end of the page.');
+  const html = '<html><body lang="EN-AU">\n' + inner + '</body></html>';
+  return { html, notes };
 }
 
 
 /* ===== DOCX: INSPECT VIEW (page wiring) ===== */
 
-let lastDocxInspect = null;   // result for the last file read (Stage 2 will convert it)
+let lastDocxInspect = null;   // what was found in the last file read
+let lastDocxHtml = null;      // the clipboard-style HTML built from it (runConvert() uses this)
 
 function docxSetStatus(html){ $('#docxStatus').innerHTML = html; }
 
@@ -8165,27 +8543,34 @@ function docxSetStatus(html){ $('#docxStatus').innerHTML = html; }
 async function handleDocxFile(file){
   $('#docxInspect').innerHTML = '';
   lastDocxInspect = null;
+  lastDocxHtml = null;
   if (!file){ return; }
   docxSetStatus('Reading ' + esc(file.name) + '…');
+  let loaded;
   try {
-    const info = await docxInspectFile(file);
+    loaded = await docxLoadFile(file);
+    const info = loaded.info;
     lastDocxInspect = info;
+    lastDocxHtml = loaded.html;
     // Set the site toggle from what was found. The person can change it.
     if (info.site){
       const radio = document.querySelector('input[name=optSite][value="' + DOCX_SITE_TOGGLE[info.site] + '"]');
       if (radio) radio.checked = true;
     }
     docxSetStatus('<span class="badge ok">Read</span> ' + esc(file.name));
-    $('#docxInspect').innerHTML = renderDocxInspect(info);
+    $('#docxInspect').innerHTML = renderDocxInspect(info, loaded.notes);
   } catch (err){
     console.error(err);
     const msg = err instanceof DocxError ? err.message : 'Something went wrong while reading this file (' + err.message + '). Nothing was changed.';
     docxSetStatus('<span class="badge err">Error</span> ' + esc(msg));
+    return;
   }
+  // Convert straight away, the same way the Transmutate button does for a paste.
+  runConvert();
 }
 
 /* The Inspect view: counts, like the prep script's "inspect" command. */
-function renderDocxInspect(info){
+function renderDocxInspect(info, notes){
   const value = v => v ? esc(v) : '<span class="badge warn">Missing</span>';
   const labelList = obj => Object.keys(obj).length
     ? Object.keys(obj).sort().map(k => esc(k) + ': ' + obj[k]).join(', ')
@@ -8195,7 +8580,8 @@ function renderDocxInspect(info){
 
   let h = '<div class="inspect">';
   h += '<h3>What is in this file</h3>';
-  h += '<p class="note" style="margin-bottom:12px">Conversion from a Word file is not built yet. This shows what Transmutate found.</p>';
+  h += '<p class="note" style="margin-bottom:12px">The page is converted as the file stands. Tracked changes, comments, the tables at the top and the sources table are not cleaned up yet (coming in the next stages).</p>';
+  if (notes && notes.length) h += '<ul style="margin-bottom:12px">' + notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>';
   h += '<dl>';
   h += '<dt>Page name</dt><dd>' + (info.pageName ? esc(info.pageName) : '<span class="badge err">No [H1] found</span> Add “[H1]” before the page title in Word.') + '</dd>';
   h += '<dt>Site</dt><dd>' + (info.site
@@ -8235,11 +8621,6 @@ function renderDocxInspect(info){
   return h;
 }
 
-/* Called by runConvert() while the Upload tab is open. */
-function docxConvertNotReady(){
-  toast(lastDocxInspect ? 'Converting a Word file is not built yet' : 'Choose a Word file first');
-}
-
 (function wireDocxUpload(){
   const input = $('#docxFile');
   const zone = $('#docxDrop');
@@ -8267,6 +8648,12 @@ function docxConvertNotReady(){
     if (files.length > 1) toast('One file at a time: only ' + files[0].name + ' was read');
   });
 
+  // "Clear" also forgets the Word file.
+  $('#btnClear').addEventListener('click', () => {
+    lastDocxInspect = null; lastDocxHtml = null;
+    $('#docxInspect').innerHTML = ''; docxSetStatus('');
+  });
+
   // A file dropped anywhere else would make the browser open it and lose
   // the work on the page. Stop that, but only for files.
   window.addEventListener('dragover', e => { if (isFileDrag(e)) e.preventDefault(); });
@@ -8282,7 +8669,7 @@ function docxConvertNotReady(){
 
 /* Checks against the expected files, in report order. "stage" is the
    stage that builds the value. Only checks for built stages are run. */
-const DOCX_BUILT_STAGE = 1;
+const DOCX_BUILT_STAGE = 2;
 const DOCX_CHECKS = [
   { key: 'site',                       stage: 1, actual: r => r.site },
   { key: 'site_detected_from',         stage: 1, actual: r => r.siteHow },
@@ -8303,7 +8690,12 @@ const DOCX_CHECKS = [
   { key: 'unlabelled_urls',            stage: 4 },
   { key: 'new_page_recommendations',   stage: 4 },
   { key: 'comment_threads_left',       stage: 4 },
-  { key: 'converter',                  stage: 2, note: 'sections, callouts and links from convert()' },
+  // Stage 2 checks. These do not come from the expected files.
+  { key: 'adapter keeps all the text',  stage: 2, actual: r => r.textKept, expected: () => true },
+  { key: 'converts without an error',   stage: 2, actual: r => r.convertError || 'no error', expected: () => 'no error' },
+  // The expected converter results were made from PREPPED documents, so
+  // they can only match once the clean-up rules are in (Stages 3 to 5).
+  { key: 'converter',                  stage: 5, note: 'sections, callouts and links from convert(), after the clean-up rules' },
 ];
 
 /* Compare two plain values (objects compared key by key, order ignored). */
@@ -8356,6 +8748,7 @@ function docxTestZip(files){
    the readable ones) report the problem without crashing. */
 async function docxNegativeTests(){
   const W = 'xmlns:w="' + W_NS + '"';
+  const rawDoc = inner => '<?xml version="1.0" encoding="UTF-8"?><w:document ' + W + '><w:body>' + inner + '</w:body></w:document>';
   const docXml = paras => '<?xml version="1.0" encoding="UTF-8"?><w:document ' + W + '><w:body>'
     + paras.map(t => '<w:p><w:r><w:t xml:space="preserve">' + t + '</w:t></w:r></w:p>').join('') + '</w:body></w:document>';
   const tests = [
@@ -8367,12 +8760,36 @@ async function docxNegativeTests(){
     { name: 'No [H1] in the document', bytes: docxTestZip({ 'word/document.xml': docXml(['Title', 'Some text']) }), check: r => !r.h1Found && r.pageName === null },
     { name: 'No sources table', bytes: docxTestZip({ 'word/document.xml': docXml(['[H1] Test', '[H2] Part']) }), check: r => r.h1Found && !r.sourcesTableFound },
     { name: 'Empty comments part', bytes: docxTestZip({ 'word/document.xml': docXml(['[H1] Test']), 'word/comments.xml': '<?xml version="1.0"?><w:comments ' + W + '/>' }), check: r => r.totalComments === 0 },
+    // Adapter: small made-up documents, checked against the HTML Word would put on the clipboard.
+    { name: 'Adapter: a link field that runs over two paragraphs', bytes: docxTestZip({ 'word/document.xml': rawDoc(
+        '<w:p><w:r><w:t xml:space="preserve">Call </w:t></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> HYPERLINK "https://www.example.com/a" </w:instrText></w:r>'
+      + '<w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>first</w:t></w:r></w:p>'
+      + '<w:p><w:r><w:t>second</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r><w:r><w:t xml:space="preserve"> after</w:t></w:r></w:p>') }),
+      checkHtml: h => h.includes('Call <a href="https://www.example.com/a">first</a></p>') && h.includes('<a href="https://www.example.com/a">second</a> after</p>') },
+    { name: 'Adapter: link to a place in the document (\\l)', bytes: docxTestZip({ 'word/document.xml': rawDoc(
+        '<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>HYPERLINK \\l "_Toc1"</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>Top</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>') }),
+      checkHtml: h => h.includes('<a href="#_Toc1">Top</a>') },
+    { name: 'Adapter: bold, italic and a deleted word', bytes: docxTestZip({ 'word/document.xml': rawDoc(
+        '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Bold</w:t></w:r><w:r><w:rPr><w:b w:val="0"/><w:i/></w:rPr><w:t>It</w:t></w:r><w:del><w:r><w:delText>gone</w:delText></w:r></w:del><w:ins><w:r><w:t>new</w:t></w:r></w:ins></w:p>') }),
+      checkHtml: h => h.includes('<b>Bold</b><i>It</i>new</p>') && !h.includes('gone') },
+    { name: 'Adapter: merged table cells', bytes: docxTestZip({ 'word/document.xml': rawDoc(
+        '<w:tbl><w:tr><w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr><w:p><w:r><w:t>Wide</w:t></w:r></w:p></w:tc></w:tr>'
+      + '<w:tr><w:tc><w:tcPr><w:vMerge w:val="restart"/></w:tcPr><w:p><w:r><w:t>Tall</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>B</w:t></w:r></w:p></w:tc></w:tr>'
+      + '<w:tr><w:tc><w:tcPr><w:vMerge/></w:tcPr><w:p/></w:tc><w:tc><w:p><w:r><w:t>C</w:t></w:r></w:p></w:tc></w:tr></w:tbl>') }),
+      checkHtml: h => h.includes('<td colspan="2">') && h.includes('<td rowspan="2">') && (h.match(/<td/g) || []).length === 4 },
   ];
   const out = [];
   for (const t of tests){
     let status, detail;
     try {
       const parts = await docxParseParts(t.bytes);
+      if (t.checkHtml){
+        const html = docxToClipboardHtml(parts).html;
+        status = t.checkHtml(html) ? 'pass' : 'fail';
+        detail = status === 'pass' ? 'Matches Word’s clipboard shape.' : 'Got: ' + html.replace(/\s+/g, ' ').slice(0, 400);
+        out.push({ name: t.name, status, detail });
+        continue;
+      }
       const r = docxInspect(parts, 'test.docx');
       if (t.check){ status = t.check(r) ? 'pass' : 'fail'; detail = 'Read without crashing.'; }
       else { status = 'fail'; detail = 'Expected an error, but the file was read.'; }
@@ -8384,6 +8801,50 @@ async function docxNegativeTests(){
     out.push({ name: t.name, status, detail });
   }
   return out;
+}
+
+/* Load one test file and run it through convert(), for the self test.
+   Returns the inspect result plus textKept and convertError. */
+async function docxTestOneFile(file){
+  const loaded = await docxLoadFile(file);
+  const r = Object.assign({}, loaded.info);
+  const body = wKid(loaded.parts.document.documentElement, 'body');
+  r.textKept = docxSameText(docxVisibleText(body), docxHtmlText(loaded.html));
+  try { convert(loaded.html, docxTestOptions(loaded.info)); }
+  catch (err){ r.convertError = err.message; }
+  return r;
+}
+
+/* The options from the Settings panel, with the site the file says. */
+function docxTestOptions(info){
+  const o = opts();
+  if (info.site) o.site = DOCX_SITE_TOGGLE[info.site];
+  return o;
+}
+
+/* All the text Word shows in the body (not deleted, moved-away, text-box
+   or field-instruction text), for checking the adapter. */
+function docxVisibleText(body){
+  return wAll(body, 't').filter(t => {
+    for (let a = t.parentNode; a && a !== body; a = a.parentNode){
+      if (a.namespaceURI !== W_NS) return false;
+      if (['del', 'moveFrom', 'txbxContent'].includes(a.localName)) return false;
+    }
+    return true;
+  }).map(t => t.textContent).join('');
+}
+
+/* The text of the clipboard-style HTML, without the list labels. */
+function docxHtmlText(html){
+  const d = new DOMParser().parseFromString(html, 'text/html');
+  d.querySelectorAll('span[style*="mso-list:Ignore"]').forEach(s => s.remove());
+  return d.body.textContent;
+}
+
+/* Same text, ignoring spaces (tabs and line breaks become spaces in the HTML). */
+function docxSameText(a, b){
+  const squash = s => s.replace(/[\s\u00a0\u2011]+/g, '');
+  return squash(a) === squash(b);
 }
 
 /* Show a value in a table cell. */
@@ -8413,7 +8874,7 @@ async function runDocxSelfTest(){
     const exp = expected[stem(f.name)];
     let rows;
     try {
-      const r = await docxInspectFile(f);
+      const r = await docxTestOneFile(f);
       if (!exp) rows = [{ key: 'expected file', status: 'fail', expected: stem(f.name) + '.json', actual: 'not chosen' }];
       else if (exp.__error) rows = [{ key: 'expected file', status: 'fail', expected: '', actual: exp.__error }];
       else rows = docxCheckOne(r, exp);
@@ -8441,7 +8902,7 @@ async function runDocxSelfTest(){
     if (t.status === 'pass') pass++;
     else { fail++; failLines.push('Negative test | ' + t.name + '\n  ' + t.detail); }
   });
-  html += '<table><caption>Files that should fail gracefully</caption>'
+  html += '<table><caption>Files that should fail gracefully, and adapter checks</caption>'
     + '<thead><tr><th scope="col">Test</th><th scope="col">Result</th><th scope="col">Detail</th></tr></thead><tbody>'
     + neg.map(t => '<tr><td>' + esc(t.name) + '</td><td>' + (t.status === 'pass' ? '<span class="badge ok">Pass</span>' : '<span class="badge err">Fail</span>') + '</td><td>' + esc(t.detail) + '</td></tr>').join('')
     + '</tbody></table>';
@@ -8455,6 +8916,72 @@ async function runDocxSelfTest(){
   $('#stCopy').disabled = !failLines.length;
 }
 
+/* ---- Paste check ----
+   Converts a real Word paste and the dropped .docx with the same options,
+   then lists every difference: the page fields, the sections and the full
+   HTML line by line. */
+let docxPasteHtml = null;      // raw text/html from the last paste in the paste-check box
+let docxPasteDiff = '';        // plain text, for "Copy differences"
+
+/* Line-by-line differences between two texts, kept simple on purpose:
+   lines are matched in order, with a small look-ahead so one extra line
+   does not make every later line differ. Returns [{ a, b, lineA, lineB }]. */
+function docxLineDiff(textA, textB, max){
+  const A = textA.split('\n'), B = textB.split('\n');
+  const out = [];
+  let i = 0, j = 0;
+  while ((i < A.length || j < B.length) && out.length < max){
+    if (A[i] === B[j]){ i++; j++; continue; }
+    // Look a few lines ahead for the line to line up again.
+    let found = false;
+    for (let k = 1; k <= 5 && !found; k++){
+      if (i + k < A.length && A[i + k] === B[j]){ for (let n = 0; n < k; n++) out.push({ a: A[i + n], b: undefined, lineA: i + n + 1 }); i += k; found = true; }
+      else if (j + k < B.length && A[i] === B[j + k]){ for (let n = 0; n < k; n++) out.push({ a: undefined, b: B[j + n], lineB: j + n + 1 }); j += k; found = true; }
+    }
+    if (!found){ out.push({ a: A[i], b: B[j], lineA: i + 1, lineB: j + 1 }); i++; j++; }
+  }
+  return out;
+}
+
+async function runDocxPasteCheck(){
+  const stat = $('#pcStat'), out = $('#pcOut');
+  const file = $('#pcFile').files[0];
+  if (!docxPasteHtml){ stat.textContent = 'Paste from Word in the box first.'; return; }
+  if (!file){ stat.textContent = 'Choose the same Word file.'; return; }
+  stat.textContent = 'Comparing…';
+  const loaded = await docxLoadFile(file);
+  const o = docxTestOptions(loaded.info);
+  const pasted = convert(docxPasteHtml, o);
+  const dropped = convert(loaded.html, o);
+
+  const rows = [];
+  const field = (name, a, b) => rows.push({ name, same: a === b, a, b });
+  ['metaTitle', 'metaDescription', 'pageTitle', 'sourcesHtml'].forEach(k => field('Page field: ' + k, pasted.fields[k], dropped.fields[k]));
+  field('Prepped mode', String(pasted.fields.prepped), String(dropped.fields.prepped));
+  field('Section titles', pasted.sections.map(sc => sc.title).join(' | '), dropped.sections.map(sc => sc.title).join(' | '));
+  field('Stats', JSON.stringify(pasted.stats), JSON.stringify(dropped.stats));
+  field('Notes and warnings', pasted.warnings.map(w => w[1]).join('\n'), dropped.warnings.map(w => w[1]).join('\n'));
+  const diff = docxLineDiff(pasted.html, dropped.html, 40);
+
+  const same = rows.every(r => r.same) && !diff.length;
+  let h = '<table><caption>Paste compared with file: ' + (same ? 'the same' : 'differences found') + '</caption>'
+    + '<thead><tr><th scope="col">What</th><th scope="col">Result</th><th scope="col">From the paste</th><th scope="col">From the file</th></tr></thead><tbody>'
+    + rows.map(r => '<tr><td>' + esc(r.name) + '</td><td>' + (r.same ? '<span class="badge ok">Same</span>' : '<span class="badge err">Different</span>') + '</td>'
+        + '<td>' + (r.same ? '' : '<pre>' + docxShow(r.a) + '</pre>') + '</td><td>' + (r.same ? '' : '<pre>' + docxShow(r.b) + '</pre>') + '</td></tr>').join('')
+    + '</tbody></table>';
+  if (diff.length){
+    h += '<table><caption>Full HTML: first ' + diff.length + ' lines that differ</caption>'
+      + '<thead><tr><th scope="col">Line (paste / file)</th><th scope="col">From the paste</th><th scope="col">From the file</th></tr></thead><tbody>'
+      + diff.map(d => '<tr><td>' + (d.lineA || '–') + ' / ' + (d.lineB || '–') + '</td><td><pre>' + docxShow(d.a) + '</pre></td><td><pre>' + docxShow(d.b) + '</pre></td></tr>').join('')
+      + '</tbody></table>';
+  }
+  out.innerHTML = h;
+  stat.textContent = same ? 'Same output' : 'Differences found';
+  docxPasteDiff = rows.filter(r => !r.same).map(r => r.name + '\n  paste: ' + JSON.stringify(r.a) + '\n  file:  ' + JSON.stringify(r.b)).join('\n')
+    + (diff.length ? '\nHTML lines:\n' + diff.map(d => '  ' + (d.lineA || '-') + '/' + (d.lineB || '-') + '\n    paste: ' + (d.a === undefined ? '(none)' : d.a) + '\n    file:  ' + (d.b === undefined ? '(none)' : d.b)).join('\n') : '');
+  $('#pcCopy').disabled = same;
+}
+
 (function wireDocxSelfTest(){
   const panel = $('#selftest');
   const show = () => { panel.hidden = location.hash !== '#selftest'; };
@@ -8464,6 +8991,21 @@ async function runDocxSelfTest(){
     runDocxSelfTest().catch(err => { console.error(err); $('#stStat').textContent = 'The self test stopped: ' + err.message; });
   });
   $('#stCopy').addEventListener('click', () => copyPlain(docxTestFailures, 'Failures'));
+
+  // Paste check: keep Word's raw clipboard HTML, as the main paste box does.
+  const box = $('#pcPaste');
+  box.addEventListener('paste', e => {
+    const html = e.clipboardData && e.clipboardData.getData('text/html');
+    if (!html) return;
+    e.preventDefault();
+    docxPasteHtml = html;
+    box.innerHTML = html;
+  });
+  box.addEventListener('input', () => { docxPasteHtml = null; });
+  $('#pcRun').addEventListener('click', () => {
+    runDocxPasteCheck().catch(err => { console.error(err); $('#pcStat').textContent = 'The check stopped: ' + err.message; });
+  });
+  $('#pcCopy').addEventListener('click', () => copyPlain(docxPasteDiff, 'Differences'));
 })();
 </script>
 </body>
